@@ -8,6 +8,5 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitEmptyPasswords no
 HostbasedAuthentication no
-GSSAPIAuthentication no
 StrictModes yes
 AuthorizedKeysFile .ssh/authorized_keys .ssh/authorized_keys2
