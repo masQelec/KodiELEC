@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# KodiELEC: SSH access is controlled by Settings; authentication is key-only.
+# Do not include writable configuration from /storage.
+PermitRootLogin prohibit-password
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+HostbasedAuthentication no
+GSSAPIAuthentication no
+StrictModes yes
+AuthorizedKeysFile .ssh/authorized_keys .ssh/authorized_keys2

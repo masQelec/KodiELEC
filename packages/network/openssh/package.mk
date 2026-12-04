@@ -47,9 +47,11 @@ post_makeinstall_target() {
   rm -rf ${INSTALL}/usr/bin/ssh-agent
   rm -rf ${INSTALL}/usr/bin/ssh-keyscan
 
-  sed -e "s|^#PermitRootLogin.*|PermitRootLogin yes|g" \
-      -e "s|^#StrictModes.*|StrictModes no|g" \
-      -i ${INSTALL}/etc/ssh/sshd_config
+  # Use a fixed firmware-owned server policy; never load persisted SSH_ARGS.
+  cp ${PKG_DIR}/config/sshd_config ${INSTALL}/etc/ssh/sshd_config
+  if [ "${SFTP_SERVER}" = "yes" ]; then
+    echo "Subsystem sftp /usr/lib/openssh/sftp-server" >> ${INSTALL}/etc/ssh/sshd_config
+  fi
 
   debug_strip ${INSTALL}/usr
 }
