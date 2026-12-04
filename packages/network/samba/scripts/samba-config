@@ -42,6 +42,7 @@ PERSONAL = {
     "Screenshots": "/storage/screenshots",
     "Picons": "/storage/picons",
 }
+WRITABLE = frozenset({"Music", "Recordings", "Downloads", "Pictures", "Screenshots"})
 Mount = namedtuple("Mount", "root path fstype source")
 USB_FILESYSTEMS = frozenset({
     "ext2", "ext3", "ext4", "vfat", "exfat", "msdos",
@@ -136,7 +137,7 @@ def canonical_directory(path):
         return False
 
 
-def prepare_personal(path, mounts, gid):
+def prepare_personal(path, mounts, gid, writable=False):
     # Reject redirected shares and nested mounts, including internal bind mounts.
     if not canonical_directory(path) or has_mount_at_or_below(path, mounts):
         return False
@@ -145,6 +146,9 @@ def prepare_personal(path, mounts, gid):
         info = os.fstat(fd)
         if info.st_uid != 0 or info.st_gid not in (0, gid):
             return False
+        # Read-only managed catalogs need no permission changes.
+        if not writable:
+            return True
         # Only the allowlisted top-level directory, never recursive chmod/chown.
         if info.st_gid != gid:
             os.fchown(fd, -1, gid)
@@ -231,7 +235,9 @@ def build_config(values, mounts, gid):
     for name, location in PERSONAL.items():
         if config[name]["path"] != location:
             raise ValueError("UNEXPECTED_SHARE_PATH")
-        if not prepare_personal(Path(location), mounts, gid):
+        writable = name in WRITABLE
+        config[name]["read only"] = "no" if writable else "yes"
+        if not prepare_personal(Path(location), mounts, gid, writable=writable):
             config.remove_section(name)
     if values["SAMBA_AUTOSHARE"] == "true":
         for name, location in usb_shares(mounts).items():

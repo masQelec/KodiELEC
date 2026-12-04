@@ -97,6 +97,44 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(conf["global"]["usershare max shares"], "0")
         self.assertNotIn("include", conf["global"])
 
+    def test_personal_share_write_policy(self):
+        func = G["build_config"]
+        expected = {"Music", "Recordings", "Downloads", "Pictures", "Screenshots"}
+        with patch.dict(func.__globals__, {"TEMPLATE": SAMBA / "config/smb.conf"}):
+            with patch.dict(func.__globals__, {"prepare_personal": lambda path, mounts, gid, writable=False: True}):
+                conf = func(parse(""), [], 950)
+        self.assertEqual(conf["global"]["read only"], "yes")
+        actual = {name for name in G["PERSONAL"] if conf[name]["read only"] == "no"}
+        self.assertEqual(actual, expected)
+
+    def test_readonly_catalog_does_not_change_permissions(self):
+        func = G["prepare_personal"]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            path.chmod(0o755)
+            from types import SimpleNamespace
+            with patch("os.fstat", return_value=SimpleNamespace(st_uid=0, st_gid=0, st_mode=0o40755)):
+                with patch("os.fchmod") as chmod, patch("os.fchown") as chown:
+                    self.assertTrue(func(path, [], 950, writable=False))
+                    chmod.assert_not_called()
+                    chown.assert_not_called()
+
+    def test_writable_directory_only_changes_top_level(self):
+        func = G["prepare_personal"]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            child = path / "private"
+            child.write_bytes(b"fixture")
+            child.chmod(0o600)
+            from types import SimpleNamespace
+            with patch("os.fstat", return_value=SimpleNamespace(st_uid=0, st_gid=0, st_mode=0o40755)):
+                with patch("os.fchmod") as chmod, patch("os.fchown") as chown:
+                    self.assertTrue(func(path, [], 950, writable=True))
+                    chown.assert_called_once()
+                    chmod.assert_called_once()
+                    self.assertEqual(chmod.call_args.args[1], 0o2775)
+            self.assertEqual(stat.S_IMODE(child.stat().st_mode), 0o600)
+
     def test_legacy_smb1_clamped(self):
         p = parse('SAMBA_MINPROTOCOL="SMB1"\nSAMBA_MAXPROTOCOL="SMB1"\n')
         self.assertEqual((p["SAMBA_MINPROTOCOL"], p["SAMBA_MAXPROTOCOL"]),
