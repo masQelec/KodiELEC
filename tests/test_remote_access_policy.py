@@ -97,6 +97,30 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(conf["global"]["usershare max shares"], "0")
         self.assertNotIn("include", conf["global"])
 
+    def test_runtime_directory_policy(self):
+        conf = configparser.ConfigParser(interpolation=None)
+        conf.read(SAMBA / "config/smb.conf")
+        for name in ("lock", "state", "cache"):
+            self.assertEqual(conf["global"][name + " directory"], "/run/samba/" + name)
+
+    def test_runtime_directories_created_and_symlink_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp) / "samba"
+            # Simulate the root ownership check without requiring root in CI.
+            import types
+            real_lstat = Path.lstat
+            def owned(path):
+                st = real_lstat(path)
+                return types.SimpleNamespace(st_mode=st.st_mode, st_uid=0)
+            with patch.object(Path, "lstat", owned):
+                G["prepare_runtime_directories"](run)
+                for name in ("lock", "state", "cache"):
+                    self.assertTrue((run / name).is_dir())
+                (run / "lock").rmdir()
+                (run / "lock").symlink_to(run / "state", target_is_directory=True)
+                with self.assertRaises((ValueError, OSError)):
+                    G["prepare_runtime_directories"](run)
+
     def test_personal_share_write_policy(self):
         func = G["build_config"]
         expected = {"Music", "Recordings", "Downloads", "Pictures", "Screenshots"}

@@ -281,14 +281,20 @@ def publish(config, values):
             os.unlink(filename)
 
 
+def prepare_runtime_directories(run):
+    for path in (run, *(run / name for name in ("lock", "state", "cache"))):
+        path.mkdir(mode=0o755 if path == run else 0o700, exist_ok=True)
+        info = path.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
+                or info.st_mode & 0o022):
+            raise ValueError("UNSAFE_RUNTIME_DIRECTORY")
+
+
 def main():
     try:
         if os.geteuid() != 0:
             raise ValueError("ROOT_REQUIRED")
-        RUN.mkdir(mode=0o755, exist_ok=True)
-        info = RUN.lstat()
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
-            raise ValueError("UNSAFE_RUNTIME_DIRECTORY")
+        prepare_runtime_directories(RUN)
         fd = os.open(RUN / "samba-config.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, "wb") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
