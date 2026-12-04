@@ -1,13 +1,11 @@
 #!/bin/sh
-
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Copyright (C) 2009-2017 Stephan Raue (stephan@openelec.tv)
+# Refresh only when the user explicitly enables removable USB shares.
+# The config generator validates mount identity and never sources user files.
 
-if [ -f /storage/.cache/services/samba.conf ]; then
-  . /storage/.cache/services/samba.conf
-
-  if [ "$SAMBA_AUTOSHARE" == "true" ] ; then
-    /usr/lib/samba/samba-config
-    [ -f /run/samba/smbd.pid ] && pkill -HUP smbd
-  fi
-fi
+[ ! -e /storage/.cache/services/samba.disabled ] || exit 0
+[ -f /storage/.cache/services/samba.conf ] || exit 0
+grep -Eq '^SAMBA_AUTOSHARE=("true"|true)$' /storage/.cache/services/samba.conf || exit 0
+/usr/lib/samba/samba-config || exit 1
+[ ! -f /run/samba/smbd.pid ] || pkill -HUP smbd
+exit 0

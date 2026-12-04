@@ -198,6 +198,8 @@ post_install() {
   enable_service samba-config.service
 
   if [ "${SAMBA_SERVER}" = "yes" ]; then
+    add_group masqshare 950
+    add_user masqshare x 950 950 "KodiELEC Samba account" "/" "/bin/false"
     enable_service nmbd.service
     enable_service smbd.service
   fi

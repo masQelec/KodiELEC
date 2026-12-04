@@ -1,0 +1,100 @@
+"""Offline checks for the KodiELEC managed remote-access policy."""
+import configparser
+import runpy
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+SAMBA = ROOT / "packages/network/samba"
+SSH = ROOT / "packages/network/openssh"
+G = runpy.run_path(str(SAMBA / "scripts/samba-config"))
+parse = G["parse_options"]
+Mount = G["Mount"]
+
+
+class PolicyTests(unittest.TestCase):
+    def test_ssh_fixed_key_only(self):
+        config = dict(line.split(None, 1) for line in
+                      (SSH / "config/sshd_config").read_text().splitlines()
+                      if line and not line.startswith("#"))
+        self.assertEqual(config["AuthenticationMethods"], "publickey")
+        self.assertEqual(config["PasswordAuthentication"], "no")
+        self.assertEqual(config["KbdInteractiveAuthentication"], "no")
+        self.assertEqual(config["PermitRootLogin"], "prohibit-password")
+        self.assertEqual(config["StrictModes"], "yes")
+        self.assertNotIn("Include", config)
+        unit = (SSH / "system.d/sshd.service").read_text()
+        self.assertIn("ConditionPathExists=/storage/.cache/services/sshd.conf", unit)
+        self.assertNotIn("ConditionKernelCommandLine", unit)
+        self.assertNotIn("EnvironmentFile", unit)
+        self.assertNotIn("SSH_ARGS", unit)
+        self.assertIn("KillMode=control-group", unit)
+
+    def test_samba_template(self):
+        conf = configparser.ConfigParser(interpolation=None)
+        conf.read(SAMBA / "config/smb.conf")
+        self.assertEqual(set(conf.sections()), {"global", *G["PERSONAL"]})
+        for name, path in G["PERSONAL"].items():
+            self.assertEqual(conf[name]["path"], path)
+        self.assertEqual(conf["global"]["guest account"], "masqshare")
+        self.assertEqual(conf["global"]["force user"], "masqshare")
+        self.assertEqual(conf["global"]["follow symlinks"], "no")
+        self.assertEqual(conf["global"]["wide links"], "no")
+        self.assertEqual(conf["global"]["usershare max shares"], "0")
+        self.assertNotIn("include", conf["global"])
+
+    def test_legacy_smb1_clamped(self):
+        p = parse('SAMBA_MINPROTOCOL="SMB1"\nSAMBA_MAXPROTOCOL="SMB1"\n')
+        self.assertEqual((p["SAMBA_MINPROTOCOL"], p["SAMBA_MAXPROTOCOL"]),
+                         ("SMB2", "SMB3"))
+
+    def test_literal_options(self):
+        p = parse('SAMBA_SECURE="true"\nSAMBA_USERNAME="user"\n'
+                  'SAMBA_PASSWORD="a=b$HOME;xyz"\nOTHER=$(false)\n')
+        self.assertEqual(p["SAMBA_PASSWORD"], "a=b$HOME;xyz")
+        self.assertNotIn("OTHER", p)
+        self.assertEqual(p["SAMBA_AUTOSHARE"], "false")
+
+    def test_invalid_security_fails_closed(self):
+        for raw in ('SAMBA_SECURE="true";false', 'SAMBA_SECURE="bad"',
+                    'SAMBA_SECURE="true"\nSAMBA_SECURE="false"',
+                    'SAMBA_SECURE="true"\nSAMBA_USERNAME="root"'):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                parse(raw)
+
+    def test_symlink_and_nested_mount(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "media"
+            path.mkdir()
+            redirected = Path(tmp) / "link"
+            redirected.symlink_to(path, target_is_directory=True)
+            self.assertFalse(G["canonical_directory"](redirected))
+            mounts = [Mount("/", path / "nested", "ext4", "/dev/sda1")]
+            self.assertTrue(G["has_mount_at_or_below"](path, mounts))
+            self.assertFalse(G["prepare_personal"](path, mounts, 950))
+
+    def test_usb_excludes_internal_and_nested_mount(self):
+        func = G["usb_shares"]
+        usb = Path("/var/media/Media")
+        good = Mount("/", usb, "ext4", "/dev/sda1")
+        internal = Mount("/", Path("/storage"), "ext4", "/dev/sda2")
+        nested = Mount("/", usb / "nested", "ext4", "/dev/sdb1")
+        unsafe_name = Mount("/", Path("/var/media/x]"), "ext4", "/dev/sda1")
+        bind = Mount("/private", usb, "ext4", "/dev/sda1")
+        with patch.dict(func.__globals__, {
+                "canonical_directory": lambda path: True,
+                "usb_disk": lambda source: "disk" if source.startswith("/dev/sda") else None}):
+            self.assertEqual(func([good]), {"USB - Media": str(usb)})
+            self.assertEqual(func([good, internal]), {})
+            self.assertEqual(func([good, nested]), {})
+            self.assertEqual(func([unsafe_name]), {})
+            self.assertEqual(func([bind]), {})
+
+    def test_usb_not_exported_by_default(self):
+        self.assertEqual(parse("")["SAMBA_AUTOSHARE"], "false")
+
+
+if __name__ == "__main__":
+    unittest.main()

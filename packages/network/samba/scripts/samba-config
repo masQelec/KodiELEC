@@ -1,121 +1,305 @@
-#!/bin/sh
-
+#!/usr/bin/python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Copyright (C) 2009-2017 Stephan Raue (stephan@openelec.tv)
-# Copyright (C) 2020-present Team LibreELEC (https://libreelec.tv)
+"""Generate a closed Samba share policy without sourcing user shell files."""
+import configparser
+import fcntl
+import grp
+import os
+import pwd
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+from collections import namedtuple
+from pathlib import Path
 
-SMB_USERCONF="/storage/.config/samba.conf"
-SMB_DEFCONF="/etc/samba/smb.conf"
-SMB_CONF="/run/samba/smb.conf"
+ACCOUNT = "masqshare"
+ACCOUNT_ID = 950
+RUN = Path("/run/samba")
+OPTIONS = Path("/storage/.cache/services/samba.conf")
+DEFAULT_OPTIONS = Path("/usr/share/services/samba.conf")
+DISABLED = Path("/storage/.cache/services/samba.disabled")
+TEMPLATE = Path("/etc/samba/smb.conf")
+USB_ROOT = Path("/var/media")
+MAX_OPTIONS = 16384
+DEFAULTS = {
+    "SAMBA_WORKGROUP": "WORKGROUP",
+    "SAMBA_SECURE": "false",
+    "SAMBA_USERNAME": "coreelec",
+    "SAMBA_PASSWORD": "coreelec",
+    "SAMBA_MINPROTOCOL": "SMB2",
+    "SAMBA_MAXPROTOCOL": "SMB3",
+    "SAMBA_AUTOSHARE": "false",
+}
+PERSONAL = {
+    "Videos": "/storage/videos",
+    "Music": "/storage/music",
+    "TV Shows": "/storage/tvshows",
+    "Recordings": "/storage/recordings",
+    "Downloads": "/storage/downloads",
+    "Pictures": "/storage/pictures",
+    "Screenshots": "/storage/screenshots",
+    "Picons": "/storage/picons",
+}
+Mount = namedtuple("Mount", "root path fstype source")
+USB_FILESYSTEMS = frozenset({
+    "ext2", "ext3", "ext4", "vfat", "exfat", "msdos",
+    "ntfs", "ntfs3", "fuseblk", "xfs", "btrfs",
+})
 
-SMB_DIR=$(dirname ${SMB_CONF})
-mkdir -p ${SMB_DIR}
 
-# exclusive access
-SMB_LOCK="${SMB_DIR}/samba-config.lock"
-exec 200>"${SMB_LOCK}"
-flock 200
+def parse_options(raw):
+    """Only these literal KEY=VALUE pairs are accepted; never evaluate shell."""
+    values = DEFAULTS.copy()
+    seen = set()
+    for line in raw.split("\n"):
+        key, sep, value = line.partition("=")
+        key = key.strip()
+        if key not in DEFAULTS:
+            continue
+        if not sep or key in seen:
+            raise ValueError("INVALID_OPTION")
+        seen.add(key)
+        value = value.strip()
+        if value.startswith('"') or value.endswith('"'):
+            if len(value) < 2 or not (value[0] == value[-1] == '"'):
+                raise ValueError("INVALID_QUOTING")
+            value = value[1:-1]
+        if len(value) > 256 or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+            raise ValueError("INVALID_VALUE")
+        values[key] = value
 
-SMB_TMP=$(mktemp -p ${SMB_DIR})
+    for key in ("SAMBA_SECURE", "SAMBA_AUTOSHARE"):
+        if values[key] not in ("true", "false"):
+            raise ValueError("INVALID_BOOLEAN")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,15}", values["SAMBA_WORKGROUP"]):
+        values["SAMBA_WORKGROUP"] = "WORKGROUP"
+    if values["SAMBA_MINPROTOCOL"] not in ("SMB2", "SMB3"):
+        values["SAMBA_MINPROTOCOL"] = "SMB2"
+    if values["SAMBA_MAXPROTOCOL"] not in ("SMB2", "SMB3"):
+        values["SAMBA_MAXPROTOCOL"] = "SMB3"
+    if values["SAMBA_MINPROTOCOL"] == "SMB3":
+        values["SAMBA_MAXPROTOCOL"] = "SMB3"
+    if values["SAMBA_SECURE"] == "true":
+        username = values["SAMBA_USERNAME"]
+        if (not re.fullmatch(r"[A-Za-z0-9_.-]{1,32}", username)
+                or username.casefold() == "root"
+                or not values["SAMBA_PASSWORD"]):
+            raise ValueError("INVALID_CREDENTIALS")
+    return values
 
-SMB_USERCONF_IS_VALID=no
-SMB_CONFIG_VERSION=4
 
-# If user config is based on legacy OpenELEC, or old version (or no version)
-# then don't use it, and log a warning.
-if [ -f ${SMB_USERCONF} ]; then
-  SMB_IS_LEGACY="$(awk 'NR <= 2 && /This file is part of OpenELEC/{ print }' ${SMB_USERCONF})"
-  SMB_THIS_VER="$(awk '/^# samba.conf v[0-9\.]*/{ print substr($3,2); exit }' ${SMB_USERCONF})"
-  if [ -n "${SMB_IS_LEGACY}" ]; then
-    echo "WARNING: Ignoring user config ${SMB_USERCONF} due to incompatibility [Old style OpenELEC]"
-  elif [ -z "${SMB_THIS_VER}" ]; then
-    echo "WARNING: Ignoring user config ${SMB_USERCONF} due to incompatibility [version is unknown or invalid]"
-  elif [ ${SMB_THIS_VER} !=  ${SMB_CONFIG_VERSION} ]; then
-    echo "WARNING: Ignoring user config ${SMB_USERCONF} due to incompatibility [version ${SMB_THIS_VER} is not the required version ${SMB_CONFIG_VERSION}]"
-  else
-    SMB_USERCONF_IS_VALID=yes
-  fi
-fi
+def read_options():
+    if not os.path.lexists(OPTIONS):
+        raw = DEFAULT_OPTIONS.read_bytes()
+        if len(raw) > MAX_OPTIONS:
+            raise ValueError("OVERSIZE_DEFAULT")
+        fd = os.open(OPTIONS, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+    fd = os.open(OPTIONS, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
+                or info.st_nlink != 1 or info.st_size > MAX_OPTIONS):
+            raise ValueError("UNSAFE_OPTIONS_FILE")
+        os.fchmod(stream.fileno(), 0o600)
+        raw = stream.read(MAX_OPTIONS + 1)
+    if len(raw) > MAX_OPTIONS:
+        raise ValueError("OVERSIZE_OPTIONS")
+    return parse_options(raw.decode("utf-8"))
 
-if [ ${SMB_USERCONF_IS_VALID} = yes ]; then
-  cp ${SMB_USERCONF} ${SMB_TMP}
-else
-  cp ${SMB_DEFCONF} ${SMB_TMP}
-fi
 
-echo >>${SMB_TMP}
+def mount_field(value):
+    return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), value)
 
-if [ ! -f /storage/.cache/services/samba.disabled ]; then
 
-  ### Generate smb.conf
+def read_mounts():
+    mounts = []
+    for line in Path("/proc/self/mountinfo").read_text().splitlines():
+        left, right = line.split(" - ", 1)
+        fields, fs = left.split(), right.split()
+        mounts.append(Mount(mount_field(fields[3]), Path(mount_field(fields[4])),
+                            fs[0], mount_field(fs[1])))
+    return mounts
 
-  if [ ! -f /storage/.cache/services/samba.conf ]; then
-    cp /usr/share/services/samba.conf /storage/.cache/services
-  fi
 
-  # Specify defaults here, in case these new properties not yet added in .cache
-  SAMBA_WORKGROUP=WORKGROUP
-  SAMBA_MINPROTOCOL=SMB2
-  SAMBA_MAXPROTOCOL=SMB3
+def has_mount_at_or_below(path, mounts):
+    return any(m.path == path or path in m.path.parents for m in mounts)
 
-  . /storage/.cache/services/samba.conf
 
-  # fixup synonyms
-  sed -i 's/browsable/browseable/g; s/writable/writeable/g' ${SMB_TMP}
+def canonical_directory(path):
+    try:
+        return path.resolve(strict=True) == path and path.is_dir()
+    except (OSError, RuntimeError):
+        return False
 
-  # handle external drives
-  if [ "${SAMBA_AUTOSHARE}" = "true" ] ; then
-    for dir in /media/* ; do
-      if [ -d "$dir" ] ; then
-        name=$(basename "$dir")
-        echo -e "[$name]\n  path = $dir\n  available = yes\n  browseable = yes\n  public = yes\n  writeable = yes\n" >> ${SMB_TMP}
-      fi
-    done
-  fi
 
-  # Allow access to a "failed" (safe mode) Kodi installation
-  if [ -d /storage/.kodi.FAILED ]; then
-    echo -e "[Kodi-Failed]\n  path = /storage/.kodi.FAILED\n  available = yes\n  browseable = yes\n  public = yes\n  writeable = yes\n" >> ${SMB_TMP}
-  fi
+def prepare_personal(path, mounts, gid):
+    # Reject redirected shares and nested mounts, including internal bind mounts.
+    if not canonical_directory(path) or has_mount_at_or_below(path, mounts):
+        return False
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        if info.st_uid != 0 or info.st_gid not in (0, gid):
+            return False
+        # Only the allowlisted top-level directory, never recursive chmod/chown.
+        if info.st_gid != gid:
+            os.fchown(fd, -1, gid)
+        mode = stat.S_IMODE(os.fstat(fd).st_mode)
+        wanted = mode | stat.S_ISGID | stat.S_IRWXG
+        if mode != wanted:
+            os.fchmod(fd, wanted)
+        return True
+    finally:
+        os.close(fd)
 
-  ADD_CONFIG=
 
-  # If workgroup is not set, don't set it - who knows, user may know better.
-  if [ -n "$SAMBA_WORKGROUP" ]; then
-    # Remove any existing workgroup setting
-    sed -E '/^[[:space:]]*workgroup[[:space:]]*=/d' -i ${SMB_TMP}
-    ADD_CONFIG="${ADD_CONFIG}  workgroup = ${SAMBA_WORKGROUP:-WORKGROUP}\n"
-  fi
+def usb_disk(source):
+    try:
+        device = Path(source)
+        if not device.is_absolute() or Path("/dev") not in device.parents:
+            return None
+        info = device.stat()
+        if not stat.S_ISBLK(info.st_mode):
+            return None
+        sysdev = Path("/sys/dev/block") / ("%s:%s" % (
+            os.major(info.st_rdev), os.minor(info.st_rdev)))
+        actual = sysdev.resolve(strict=True)
+        if not any(re.fullmatch(r"usb[0-9]+", part) for part in actual.parts):
+            return None
+        return actual.parent if (actual / "partition").is_file() else actual
+    except (OSError, RuntimeError, ValueError):
+        return None
 
-  ADD_CONFIG="${ADD_CONFIG}  server min protocol = ${SAMBA_MINPROTOCOL/SMB1/NT1}\n"
-  ADD_CONFIG="${ADD_CONFIG}  server max protocol = ${SAMBA_MAXPROTOCOL/SMB1/NT1}\n"
 
-  # Add extra config after [global], escaping spaces so that all are retained by sed
-  sed -e "/\[global\]/ a ${ADD_CONFIG// /\\ }" -i ${SMB_TMP}
+def usb_shares(mounts):
+    # Never export a USB disk also used by a system/internal mount.
+    internal = {usb_disk(m.source) for m in mounts if m.path.parent != USB_ROOT}
+    result = {}
+    used = set()
+    for m in mounts:
+        path = m.path
+        if (path.parent != USB_ROOT or m.root != "/"
+                or m.fstype not in USB_FILESYSTEMS
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_. -]{0,62}", path.name)
+                or not canonical_directory(path)):
+            continue
+        if sum(other.path == path for other in mounts) != 1:
+            continue
+        if any(path in other.path.parents for other in mounts):
+            continue
+        disk = usb_disk(m.source)
+        if disk is None or disk in internal:
+            continue
+        name = "USB - " + path.name
+        if name.casefold() in used:
+            continue
+        used.add(name.casefold())
+        result[name] = str(path)
+    return result
 
-  if [ "${SAMBA_SECURE}" = "true" -a -n "${SAMBA_USERNAME}" -a -n "${SAMBA_PASSWORD}" ] ; then
-    # username map: first line makes sure plain root does not work all the time
-    # processing continues, so if user chooses root as username, second line overrides the first
-    # this is done always in case user uses passwords in userconf.
-    # many thanks to viljoviitanen for this
-    sed -e 's|^.[ \t]*.public.=.*|  public = no |' \
-        -e 's|^.[ \t]*.username map.=.*||' \
-        -e 's|^.[ \t]*.security.=.*|  security = user\n  username map = /run/samba/samba.map|' \
-        -e 's|^.[ \t]*.map.to.guest.=.*|  map to guest = Never|' \
-        -i ${SMB_TMP}
 
-    printf "%s\n%s" "${SAMBA_PASSWORD}" "${SAMBA_PASSWORD}" | smbpasswd -c ${SMB_TMP} -s -a root
-    printf 'nobody = root\nroot = "%s"\n' "${SAMBA_USERNAME}" > /run/samba/samba.map
+def checked_account():
+    user, group = pwd.getpwnam(ACCOUNT), grp.getgrnam(ACCOUNT)
+    if (user.pw_uid != ACCOUNT_ID or user.pw_gid != ACCOUNT_ID
+            or group.gr_gid != ACCOUNT_ID
+            or any(p.pw_uid == ACCOUNT_ID and p.pw_name != ACCOUNT for p in pwd.getpwall())
+            or any(g.gr_gid == ACCOUNT_ID and g.gr_name != ACCOUNT for g in grp.getgrall())):
+        raise ValueError("ACCOUNT_ID_CONFLICT")
+    return group.gr_gid
 
-  else
-    sed -e 's|^.[ \t]*.public.=.*|  public = yes |' \
-        -e 's|^.[ \t]*.username map.=.*||' \
-        -e 's|^.[ \t]*.security.=.*|  security = user|' \
-        -e 's|^.[ \t]*.map.to.guest.=.*|  map to guest = Bad User|' \
-        -i ${SMB_TMP}
-  fi
-fi
 
-mv -f ${SMB_TMP} ${SMB_CONF}
+def build_config(values, mounts, gid):
+    config = configparser.ConfigParser(interpolation=None, strict=True)
+    with TEMPLATE.open(encoding="utf-8") as stream:
+        config.read_file(stream)
+    if set(config.sections()) != {"global", *PERSONAL}:
+        raise ValueError("UNEXPECTED_TEMPLATE")
+    global_config = config["global"]
+    global_config["workgroup"] = values["SAMBA_WORKGROUP"]
+    global_config["server min protocol"] = values["SAMBA_MINPROTOCOL"]
+    global_config["server max protocol"] = values["SAMBA_MAXPROTOCOL"]
+    secure = values["SAMBA_SECURE"] == "true"
+    global_config["guest ok"] = "no" if secure else "yes"
+    global_config["map to guest"] = "Never" if secure else "Bad User"
+    if secure:
+        global_config["valid users"] = ACCOUNT
+        global_config["username map"] = str(RUN / "masqelec-samba.map")
+    for name, location in PERSONAL.items():
+        if config[name]["path"] != location:
+            raise ValueError("UNEXPECTED_SHARE_PATH")
+        if not prepare_personal(Path(location), mounts, gid):
+            config.remove_section(name)
+    if values["SAMBA_AUTOSHARE"] == "true":
+        for name, location in usb_shares(mounts).items():
+            config[name] = {"path": location, "read only": "yes"}
+    return config
 
-exit 0
+
+def atomic_bytes(path, data):
+    fd, filename = tempfile.mkstemp(prefix=".samba-", dir=RUN)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(filename, path)
+    finally:
+        if os.path.lexists(filename):
+            os.unlink(filename)
+
+
+def publish(config, values):
+    fd, filename = tempfile.mkstemp(prefix=".smb-conf-", dir=RUN)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            config.write(stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        subprocess.run(["/usr/bin/testparm", "-s", filename], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        if values["SAMBA_SECURE"] == "true":
+            password = values["SAMBA_PASSWORD"]
+            subprocess.run(["/usr/bin/smbpasswd", "-c", filename, "-s", "-a", ACCOUNT],
+                           input=(password + "\n" + password + "\n").encode("utf-8"),
+                           check=True, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=15)
+            atomic_bytes(RUN / "masqelec-samba.map",
+                         ('%s = "%s"\n' % (ACCOUNT, values["SAMBA_USERNAME"])).encode("ascii"))
+        os.replace(filename, RUN / "smb.conf")
+    finally:
+        if os.path.lexists(filename):
+            os.unlink(filename)
+
+
+def main():
+    try:
+        if os.geteuid() != 0:
+            raise ValueError("ROOT_REQUIRED")
+        RUN.mkdir(mode=0o755, exist_ok=True)
+        info = RUN.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError("UNSAFE_RUNTIME_DIRECTORY")
+        fd = os.open(RUN / "samba-config.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "wb") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if os.path.lexists(DISABLED):
+                print("SAMBA_CONFIG=DISABLED")
+                return 0
+            values = read_options()
+            config = build_config(values, read_mounts(), checked_account())
+            publish(config, values)
+        print("SAMBA_CONFIG=MANAGED")
+        return 0
+    except (OSError, ValueError, RuntimeError, KeyError, IndexError,
+            configparser.Error, subprocess.SubprocessError):
+        # Never log option values, subprocess output, or credential data.
+        print("SAMBA_CONFIG=BLOCKED", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
