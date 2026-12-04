@@ -1,0 +1,59 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Repair legacy SSH key permissions, without replacing authorization data."""
+import os
+import stat
+import sys
+
+DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+KEY_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+
+
+def normalize(storage="/storage", expected_uid=0):
+    root = os.open(storage, DIR_FLAGS)
+    try:
+        info = os.fstat(root)
+        if info.st_uid != expected_uid or info.st_mode & 0o022:
+            raise ValueError("UNSAFE_HOME")
+        try:
+            ssh = os.open(".ssh", DIR_FLAGS, dir_fd=root)
+        except FileNotFoundError:
+            return
+        try:
+            if os.fstat(ssh).st_uid != expected_uid:
+                raise ValueError("UNSAFE_SSH_DIRECTORY")
+            os.fchmod(ssh, 0o700)
+            for name in ("authorized_keys", "authorized_keys2"):
+                try:
+                    fd = os.open(name, KEY_FLAGS, dir_fd=ssh)
+                except FileNotFoundError:
+                    continue
+                try:
+                    info = os.fstat(fd)
+                    if (not stat.S_ISREG(info.st_mode)
+                            or info.st_uid != expected_uid
+                            or info.st_nlink != 1):
+                        raise ValueError("UNSAFE_AUTHORIZED_KEYS")
+                    os.fchmod(fd, 0o600)
+                finally:
+                    os.close(fd)
+        finally:
+            os.close(ssh)
+    finally:
+        os.close(root)
+
+
+def main():
+    try:
+        if os.geteuid() != 0:
+            raise ValueError("ROOT_REQUIRED")
+        normalize()
+    except (OSError, ValueError):
+        print("SSH_KEY_PERMISSIONS=BLOCKED", file=sys.stderr)
+        return 1
+    print("SSH_KEY_PERMISSIONS=READY")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

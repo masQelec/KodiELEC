@@ -7,6 +7,7 @@ ConditionPathExists=/storage/.cache/services/sshd.conf
 [Service]
 Restart=on-failure
 ExecStartPre=-/bin/sh -c 'mkdir -p /storage/.cache/ssh'
+ExecStartPre=/usr/lib/openssh/ssh-authorized-keys-permissions
 ExecStartPre=/usr/bin/ssh-keygen -A
 ExecStartPre=-/bin/sh -c 'chmod 600 /storage/.cache/ssh/ssh_host_*'
 ExecStartPre=-/bin/sh -c 'chmod 644 /storage/.cache/ssh/ssh_host_*.pub'

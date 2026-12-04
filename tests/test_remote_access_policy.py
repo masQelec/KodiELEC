@@ -1,5 +1,7 @@
 """Offline checks for the KodiELEC managed remote-access policy."""
 import configparser
+import os
+import stat
 import runpy
 import tempfile
 import unittest
@@ -12,6 +14,7 @@ SSH = ROOT / "packages/network/openssh"
 G = runpy.run_path(str(SAMBA / "scripts/samba-config"))
 parse = G["parse_options"]
 Mount = G["Mount"]
+normalize_keys = runpy.run_path(str(SSH / "scripts/ssh-authorized-keys-permissions"))["normalize"]
 
 
 class PolicyTests(unittest.TestCase):
@@ -31,6 +34,55 @@ class PolicyTests(unittest.TestCase):
         self.assertNotIn("EnvironmentFile", unit)
         self.assertNotIn("SSH_ARGS", unit)
         self.assertIn("KillMode=control-group", unit)
+
+    def test_legacy_key_permissions_preserve_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ssh = root / ".ssh"
+            ssh.mkdir(mode=0o755)
+            for name in ("authorized_keys", "authorized_keys2"):
+                key = ssh / name
+                key.write_bytes(b"synthetic authorized key\n")
+                key.chmod(0o766)
+            normalize_keys(root, os.getuid())
+            self.assertEqual(stat.S_IMODE(ssh.stat().st_mode), 0o700)
+            for name in ("authorized_keys", "authorized_keys2"):
+                key = ssh / name
+                self.assertEqual(stat.S_IMODE(key.stat().st_mode), 0o600)
+                self.assertEqual(key.read_bytes(), b"synthetic authorized key\n")
+            normalize_keys(root, os.getuid())
+
+    def test_key_symlink_and_hardlink_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ssh = root / ".ssh"
+            ssh.mkdir()
+            target = root / "outside"
+            target.write_bytes(b"unchanged")
+            target.chmod(0o644)
+            key = ssh / "authorized_keys"
+            key.symlink_to(target)
+            with self.assertRaises(OSError):
+                normalize_keys(root, os.getuid())
+            key.unlink()
+            os.link(target, key)
+            with self.assertRaises(ValueError):
+                normalize_keys(root, os.getuid())
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o644)
+            self.assertEqual(target.read_bytes(), b"unchanged")
+
+    def test_unsafe_ssh_home_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            root.chmod(0o777)
+            with self.assertRaises(ValueError):
+                normalize_keys(root, os.getuid())
+
+    def test_missing_ssh_keys_not_created(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            normalize_keys(root, os.getuid())
+            self.assertFalse((root / ".ssh").exists())
 
     def test_samba_template(self):
         conf = configparser.ConfigParser(interpolation=None)

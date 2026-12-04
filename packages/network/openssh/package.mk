@@ -8,7 +8,7 @@ PKG_SHA256="91aadb603e08cc285eddf965e1199d02585fa94d994d6cae5b41e1721e215673"
 PKG_LICENSE="OSS"
 PKG_SITE="https://www.openssh.com/"
 PKG_URL="https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/${PKG_NAME}-${PKG_VERSION}.tar.gz"
-PKG_DEPENDS_TARGET="toolchain openssl zlib"
+PKG_DEPENDS_TARGET="toolchain openssl zlib Python3"
 PKG_LONGDESC="An open re-implementation of the SSH package."
 PKG_TOOLCHAIN="autotools"
 PKG_BUILD_FLAGS="+lto"
@@ -46,6 +46,9 @@ post_makeinstall_target() {
   rm -rf ${INSTALL}/usr/bin/ssh-add
   rm -rf ${INSTALL}/usr/bin/ssh-agent
   rm -rf ${INSTALL}/usr/bin/ssh-keyscan
+
+  cp ${PKG_DIR}/scripts/ssh-authorized-keys-permissions ${INSTALL}/usr/lib/openssh/
+  chmod 0755 ${INSTALL}/usr/lib/openssh/ssh-authorized-keys-permissions
 
   # Use a fixed firmware-owned server policy; never load persisted SSH_ARGS.
   cp ${PKG_DIR}/config/sshd_config ${INSTALL}/etc/ssh/sshd_config
