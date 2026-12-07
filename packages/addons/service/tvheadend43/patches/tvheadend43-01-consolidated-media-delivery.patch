@@ -1144,7 +1144,7 @@ index 77ae87caf..5a57bd156 100644
  
          /* Simple case of names match */
 diff --git a/src/dvr/dvr_rec.c b/src/dvr/dvr_rec.c
-index 9597fc0aa..076189901 100644
+index 9597fc0aa..bb8e2bf99 100644
 --- a/src/dvr/dvr_rec.c
 +++ b/src/dvr/dvr_rec.c
 @@ -18,12 +18,17 @@
@@ -1165,7 +1165,77 @@ index 9597fc0aa..076189901 100644
  #include "spawn.h"
  #include "service.h"
  #include "htsp_server.h"
-@@ -1108,8 +1113,30 @@ static char *dvr_find_next_path_component(char *path)
+@@ -50,6 +55,54 @@ static const int prio2weight[6] = {
+   [DVR_PRIO_NOTSET]      = 300, /* DVR_PRIO_NORMAL */
+ };
+ 
++static int
++dvr_rec_prepare_usb_storage(const char *storage, mode_t mode)
++{
++  static const char prefix[] = "/var/media/";
++  const char *name = storage + sizeof(prefix) - 1;
++  const char *slash = strchr(name, '/');
++  char mountpoint[PATH_MAX], token[33];
++  unsigned long mount_id, current_id;
++  size_t len = slash ? (size_t)(slash - storage) : strlen(storage);
++  int rootfd, rc = -1, saved_errno;
++
++  if (!name[0] || name == slash || len >= sizeof(mountpoint)) {
++    errno = EINVAL;
++    return -1;
++  }
++  memcpy(mountpoint, storage, len);
++  mountpoint[len] = '\0';
++  if (dvr_usb_storage_check_mount_identity(mountpoint, &mount_id) != 1) {
++    errno = ENODEV;
++    return -1;
++  }
++  rootfd = dvr_usb_secure_open_root(mountpoint);
++  if (rootfd < 0) return -1;
++  if (!dvr_usb_secure_root_matches_id(rootfd, mount_id) ||
++      !dvr_usb_secure_root_is_current(rootfd, mountpoint)) {
++    errno = ESTALE;
++    goto done;
++  }
++  if (dvr_usb_secure_volume_token(rootfd, token))
++    goto done;
++  if (dvr_usb_secure_ensure_directory_at(rootfd,
++          slash ? slash + 1 : "", mode))
++    goto done;
++  if (dvr_usb_storage_check_mount_identity(mountpoint, &current_id) != 1 ||
++      current_id != mount_id ||
++      !dvr_usb_secure_root_matches_id(rootfd, mount_id) ||
++      !dvr_usb_secure_root_is_current(rootfd, mountpoint)) {
++    errno = ESTALE;
++    goto done;
++  }
++  rc = 0;
++done:
++  saved_errno = errno;
++  close(rootfd);
++  errno = saved_errno;
++  return rc;
++}
++
+ /// Spawn a fetch of artwork for the entry.
+ void
+ dvr_spawn_fetch_artwork(dvr_entry_t *de)
+@@ -134,6 +187,14 @@ dvr_rec_subscribe(dvr_entry_t *de)
+     }
+   }
+ 
++  if (strncmp(de->de_config->dvr_storage, "/var/media/", 11) == 0 &&
++      dvr_rec_prepare_usb_storage(de->de_config->dvr_storage,
++              de->de_config->dvr_muxcnf.m_directory_permissions)) {
++    tvherror(LS_DVR, "USB recording directory '%s' unavailable: %s",
++             de->de_config->dvr_storage, strerror(errno));
++    ret = -EIO;
++    goto _return;
++  }
+   stat_ret = stat(de->de_config->dvr_storage, &st);
+ 
+   //If the stat() failed, show the error message.
+@@ -1108,8 +1169,30 @@ static char *dvr_find_next_path_component(char *path)
   * - avoid duplicate filenames
   *
   */
@@ -1197,7 +1267,7 @@ index 9597fc0aa..076189901 100644
  {
    char filename[PATH_MAX];
    char path[PATH_MAX + 1];
-@@ -1122,7 +1149,6 @@ pvr_generate_filename(dvr_entry_t *de, const streaming_start_t *ss)
+@@ -1122,7 +1205,6 @@ pvr_generate_filename(dvr_entry_t *de, const streaming_start_t *ss)
    char *s, *x, *fmtstr, *dirsep;
    struct tm tm;
    dvr_config_t *cfg;
@@ -1205,7 +1275,7 @@ index 9597fc0aa..076189901 100644
    size_t l, j, k;
    long max;
    int dir_dosubs;
-@@ -1131,7 +1157,7 @@ pvr_generate_filename(dvr_entry_t *de, const streaming_start_t *ss)
+@@ -1131,7 +1213,7 @@ pvr_generate_filename(dvr_entry_t *de, const streaming_start_t *ss)
      return -1;
  
    cfg = de->de_config;
@@ -1214,7 +1284,7 @@ index 9597fc0aa..076189901 100644
      return -1;
  
    dir_dosubs = de->de_directory == NULL ||
-@@ -1140,7 +1166,7 @@ pvr_generate_filename(dvr_entry_t *de, const streaming_start_t *ss)
+@@ -1140,7 +1222,7 @@ pvr_generate_filename(dvr_entry_t *de, const streaming_start_t *ss)
  
    localtime_r(&de->de_start, &tm);
  
@@ -1223,7 +1293,7 @@ index 9597fc0aa..076189901 100644
    l = strlen(path);
    if (l + 1 >= sizeof(path)) {
      tvherror(LS_DVR, "wrong storage path");
-@@ -1225,10 +1251,17 @@ pvr_generate_filename(dvr_entry_t *de, const streaming_start_t *ss)
+@@ -1225,10 +1307,17 @@ pvr_generate_filename(dvr_entry_t *de, const streaming_start_t *ss)
      dirsep = path + l;
    }
    htsstr_unescape_to(path, filename, sizeof(filename));
@@ -1243,7 +1313,7 @@ index 9597fc0aa..076189901 100644
    if (max < 8)
      max = NAME_MAX;
    if (max > 255 && cfg->dvr_windows_compatible_filenames)
-@@ -1291,9 +1324,16 @@ cut1:
+@@ -1291,9 +1380,16 @@ cut1:
        }
      }
  
@@ -1262,7 +1332,7 @@ index 9597fc0aa..076189901 100644
        break;
      }
  
-@@ -1305,11 +1345,9 @@ cut1:
+@@ -1305,11 +1401,9 @@ cut1:
    }
  
    free(lastpath);
@@ -1277,7 +1347,7 @@ index 9597fc0aa..076189901 100644
  
    return 0;
  }
-@@ -1356,6 +1394,135 @@ dvr_rec_set_state(dvr_entry_t *de, dvr_rs_state_t newstate, int error)
+@@ -1356,6 +1450,135 @@ dvr_rec_set_state(dvr_entry_t *de, dvr_rs_state_t newstate, int error)
    dvr_entry_set_state(de, de->de_sched_state, newstate, error);
  }
  
@@ -1413,7 +1483,7 @@ index 9597fc0aa..076189901 100644
  /**
   *
   */
-@@ -1373,6 +1540,9 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
+@@ -1373,6 +1596,9 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
    muxer_t *muxer;
    struct stat st;
    int i;
@@ -1423,7 +1493,7 @@ index 9597fc0aa..076189901 100644
  
    if (!cfg) {
      dvr_rec_fatal_error(de, "Unable to determine config profile");
-@@ -1384,16 +1554,6 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
+@@ -1384,16 +1610,6 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
      return -1;
    }
  
@@ -1440,7 +1510,7 @@ index 9597fc0aa..076189901 100644
    if (!(muxer = prch->prch_muxer)) {
      if (profile_chain_reopen(prch, &cfg->dvr_muxcnf, NULL, 0)) {
        dvr_rec_fatal_error(de, "Unable to reopen muxer");
-@@ -1407,16 +1567,43 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
+@@ -1407,16 +1623,47 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
      return -1;
    }
  
@@ -1458,7 +1528,10 @@ index 9597fc0aa..076189901 100644
 -
 -  if(muxer_open_file(muxer, dvr_get_filename(de))) {
 -    dvr_rec_fatal_error(de, "Unable to open file");
--    return -1;
++  if (i == 0 && strncmp(cfg->dvr_storage, "/var/media/", 11) == 0) {
++    dvr_rec_fatal_error(de, "Configured USB volume is unavailable");
+     return -1;
+   }
 +  if (i == 0) {
 +    if (stat(cfg->dvr_storage, &st) || !S_ISDIR(st.st_mode)) {
 +      dvr_rec_fatal_error(de, "Unable to create file in directory '%s'", cfg->dvr_storage);
@@ -1478,7 +1551,7 @@ index 9597fc0aa..076189901 100644
 +      dvr_rec_fatal_error(de, "Unable to open file");
 +      return -1;
 +    }
-   }
++  }
  
 +  dvr_rec_register_filename(de, generated_filename);
 +  if (i == 1) {
@@ -1490,7 +1563,7 @@ index 9597fc0aa..076189901 100644
    dvr_vfs_refresh_entry(de);
  
    ss_copy = streaming_start_copy(ss);
-@@ -1629,6 +1816,131 @@ dvr_thread_mpegts_stats(dvr_entry_t *de, void *sm_data)
+@@ -1629,6 +1876,131 @@ dvr_thread_mpegts_stats(dvr_entry_t *de, void *sm_data)
  /**
   *
   */
@@ -1622,7 +1695,7 @@ index 9597fc0aa..076189901 100644
  static int
  dvr_thread_rec_start(dvr_entry_t **_de, streaming_start_t *ss,
                       int *run, int *started, int64_t *dts_offset,
-@@ -1674,6 +1986,15 @@ dvr_thread_rec_start(dvr_entry_t **_de, streaming_start_t *ss,
+@@ -1674,6 +2046,15 @@ dvr_thread_rec_start(dvr_entry_t **_de, streaming_start_t *ss,
      if(code == 0) {
        ret = 1;
        *started = 1;
@@ -1638,7 +1711,7 @@ index 9597fc0aa..076189901 100644
      } else {
        /* dvr_stop_recording() would join this very thread */
        dvr_stop_recording_deferred(de, code == SM_CODE_NO_SPACE ? SM_CODE_NO_SPACE : SM_CODE_INVALID_TARGET);
-@@ -1725,6 +2046,79 @@ get_dts_ref(th_pkt_t *pkt, streaming_start_t *ss)
+@@ -1725,6 +2106,79 @@ get_dts_ref(th_pkt_t *pkt, streaming_start_t *ss)
  /**
   *
   */
@@ -1718,7 +1791,7 @@ index 9597fc0aa..076189901 100644
  static void *
  dvr_thread(void *aux)
  {
-@@ -1740,6 +2134,8 @@ dvr_thread(void *aux)
+@@ -1740,6 +2194,8 @@ dvr_thread(void *aux)
    int commercial = COMMERCIAL_UNKNOWN;
    int running_disabled;
    int64_t packets = 0, dts_offset = PTS_UNSET;
@@ -1727,7 +1800,7 @@ index 9597fc0aa..076189901 100644
    time_t now, real_start, start_time = 0, running_start = 0, running_stop = 0;
    char *postproc;
    char ubuf[UUID_HEX_SIZE];
-@@ -1818,6 +2214,9 @@ dvr_thread(void *aux)
+@@ -1818,6 +2274,9 @@ dvr_thread(void *aux)
        dvr_rec_set_state(de, rs, 0);
  
        if ((rs == DVR_RS_COMMERCIAL && comm_skip) || !epg_running) {
@@ -1737,7 +1810,7 @@ index 9597fc0aa..076189901 100644
          if (ss && packets && running_start == 0) {
            dvr_streaming_restart(de, &run);
            packets = 0;
-@@ -1876,6 +2275,8 @@ dvr_thread(void *aux)
+@@ -1876,6 +2335,8 @@ dvr_thread(void *aux)
          pkt3->pkt_dts -= dts_offset;
          if (pkt3->pkt_pts != PTS_UNSET)
            pkt3->pkt_pts -= dts_offset;
@@ -1746,7 +1819,7 @@ index 9597fc0aa..076189901 100644
          dvr_thread_pkt_stats(de, pkt3, 1);
          muxer_write_pkt(prch->prch_muxer, sm->sm_type, pkt3);
        } else {
-@@ -1897,6 +2298,9 @@ dvr_thread(void *aux)
+@@ -1897,6 +2358,9 @@ dvr_thread(void *aux)
          break;
  
        if ((rs == DVR_RS_COMMERCIAL && comm_skip) || !epg_running) {
@@ -1756,7 +1829,7 @@ index 9597fc0aa..076189901 100644
          if (packets && running_start == 0) {
            dvr_streaming_restart(de, &run);
            packets = 0;
-@@ -1930,6 +2334,8 @@ dvr_thread(void *aux)
+@@ -1930,6 +2394,8 @@ dvr_thread(void *aux)
          sm2->sm_data = NULL;
          streaming_msg_free(sm2);
        }
@@ -1765,7 +1838,7 @@ index 9597fc0aa..076189901 100644
        dvr_thread_mpegts_stats(de, sm->sm_data);
        muxer_write_pkt(prch->prch_muxer, sm->sm_type, sm->sm_data);
        sm->sm_data = NULL;
-@@ -1946,6 +2352,9 @@ dvr_thread(void *aux)
+@@ -1946,6 +2412,9 @@ dvr_thread(void *aux)
        break;
  
      case SMT_STOP:
@@ -1775,7 +1848,7 @@ index 9597fc0aa..076189901 100644
         if (sm->sm_code == SM_CODE_SOURCE_RECONFIGURED) {
  	 // Subscription is restarting, wait for SMT_START
  	 if (muxing)
-@@ -1955,10 +2364,7 @@ dvr_thread(void *aux)
+@@ -1955,10 +2424,7 @@ dvr_thread(void *aux)
         } else if(sm->sm_code == 0) {
  	 // Recording is completed
  
@@ -1787,7 +1860,7 @@ index 9597fc0aa..076189901 100644
          goto fin;
  
        } else if (de->de_last_error != sm->sm_code) {
-@@ -1974,6 +2380,15 @@ fin:
+@@ -1974,6 +2440,15 @@ fin:
          if (!dvr_thread_global_lock(de, &run))
            break;
          dvr_thread_epilog(de, postproc);
@@ -1803,7 +1876,7 @@ index 9597fc0aa..076189901 100644
          dvr_thread_global_unlock(de);
  	start_time = 0;
  	started = 0;
-@@ -2022,6 +2437,8 @@ fin:
+@@ -2022,6 +2497,8 @@ fin:
        break;
  
      case SMT_EXIT:
@@ -1812,7 +1885,7 @@ index 9597fc0aa..076189901 100644
        run = 0;
        break;
      }//END of switch statement
-@@ -2100,13 +2517,41 @@ dvr_thread_epilog(dvr_entry_t *de, const char *dvr_postproc)
+@@ -2100,13 +2577,41 @@ dvr_thread_epilog(dvr_entry_t *de, const char *dvr_postproc)
    if (prch == NULL)
      return;
  
@@ -2151,10 +2224,10 @@ index 000000000..ea62688d4
 +#endif
 diff --git a/src/dvr/dvr_usb_secure_open.c b/src/dvr/dvr_usb_secure_open.c
 new file mode 100644
-index 000000000..d6ab7ff99
+index 000000000..ed0eb72a8
 --- /dev/null
 +++ b/src/dvr/dvr_usb_secure_open.c
-@@ -0,0 +1,600 @@
+@@ -0,0 +1,678 @@
 +#define _GNU_SOURCE
 +#include "dvr_usb_secure_open.h"
 +
@@ -2165,6 +2238,7 @@ index 000000000..d6ab7ff99
 +#include <stdlib.h>
 +#include <string.h>
 +#include <sys/stat.h>
++#include <sys/statvfs.h>
 +#include <unistd.h>
 +
 +/* G3BD-P134: verify every traversed descriptor remains on the pinned mount. */
@@ -2281,6 +2355,83 @@ index 000000000..d6ab7ff99
 +  free(copy);
 +  errno = err;
 +  return result;
++}
++
++int
++dvr_usb_secure_ensure_directory_at(int rootfd, const char *relative,
++                                   mode_t dir_mode)
++{
++  char *copy, *part, *save = NULL;
++  int dirfd, childfd, rc = -1, saved_errno;
++  unsigned long mount_id;
++  struct statvfs sv;
++  size_t len;
++  const char *component, *end;
++
++  if (rootfd < 0 || !relative || relative[0] == '/') {
++    errno = EINVAL;
++    return -1;
++  }
++  len = strlen(relative);
++  if (len >= PATH_MAX || (len && relative[len - 1] == '/') ||
++      strstr(relative, "//")) {
++    errno = EINVAL;
++    return -1;
++  }
++  for (component = relative; *component; component = end + 1) {
++    end = strchr(component, '/');
++    if (!end) end = component + strlen(component);
++    if ((end - component == 1 && component[0] == '.') ||
++        (end - component == 2 && component[0] == '.' &&
++         component[1] == '.')) {
++      errno = EINVAL;
++      return -1;
++    }
++    if (!*end) break;
++  }
++  if (dvr_usb_fd_mount_id(rootfd, &mount_id))
++    return -1;
++  copy = strdup(relative);
++  if (!copy) return -1;
++  dirfd = openat(rootfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
++  if (dirfd < 0) goto done;
++  if (!dvr_usb_fd_same_mount(dirfd, mount_id)) {
++    errno = EXDEV;
++    goto close_dir;
++  }
++  for (part = strtok_r(copy, "/", &save); part;
++       part = strtok_r(NULL, "/", &save)) {
++    if (mkdirat(dirfd, part, dir_mode) && errno != EEXIST)
++      goto close_dir;
++    childfd = openat(dirfd, part, O_RDONLY | O_DIRECTORY |
++                     O_CLOEXEC | O_NOFOLLOW);
++    if (childfd < 0) goto close_dir;
++    if (!dvr_usb_fd_same_mount(childfd, mount_id)) {
++      close(childfd);
++      errno = EXDEV;
++      goto close_dir;
++    }
++    close(dirfd);
++    dirfd = childfd;
++  }
++  if (fstatvfs(dirfd, &sv))
++    goto close_dir;
++  if (sv.f_flag & ST_RDONLY) {
++    errno = EROFS;
++    goto close_dir;
++  }
++  if (faccessat(dirfd, ".", W_OK | X_OK, AT_EACCESS))
++    goto close_dir;
++  rc = 0;
++close_dir:
++  saved_errno = errno;
++  close(dirfd);
++  errno = saved_errno;
++done:
++  saved_errno = errno;
++  free(copy);
++  errno = saved_errno;
++  return rc;
 +}
 +
 +
@@ -2757,10 +2908,10 @@ index 000000000..d6ab7ff99
 +}
 diff --git a/src/dvr/dvr_usb_secure_open.h b/src/dvr/dvr_usb_secure_open.h
 new file mode 100644
-index 000000000..4ad21e2eb
+index 000000000..a679ee6ae
 --- /dev/null
 +++ b/src/dvr/dvr_usb_secure_open.h
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,50 @@
 +#ifndef DVR_USB_SECURE_OPEN_H
 +#define DVR_USB_SECURE_OPEN_H
 +
@@ -2769,6 +2920,10 @@ index 000000000..4ad21e2eb
 +/* Returns a new file descriptor, or -1 with errno set. */
 +int dvr_usb_secure_open_at(int rootfd, const char *relative,
 +                           mode_t dir_mode, mode_t file_mode);
++
++/* Create or verify a recording directory below a pinned USB mount. */
++int dvr_usb_secure_ensure_directory_at(int rootfd, const char *relative,
++                                       mode_t dir_mode);
 +
 +
 +/* Caller must verify USB origin before invoking this function. */
