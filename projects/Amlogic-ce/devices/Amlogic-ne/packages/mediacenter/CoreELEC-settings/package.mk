@@ -2,15 +2,15 @@
 # Copyright (C) 2022-present Team CoreELEC (https://coreelec.org)
 
 PKG_NAME="CoreELEC-settings"
-PKG_VERSION="8bb45832b3be123a3385f4e3e90338b6a153fa1c"
-PKG_SHA256=""
+PKG_VERSION="b48a6876a94aa1f0840f4ab02068d3ba6bc4f984"
+PKG_SHA256="894d642108e698eeb229b7139ec1ca96b4adacf11a7de4d6aa3275f918683917"
 PKG_LICENSE="GPL"
 PKG_SITE="https://coreelec.org"
 PKG_URL="https://github.com/masQelec/service.coreelec.settings/archive/${PKG_VERSION}.tar.gz"
 PKG_DEPENDS_TARGET="toolchain Python3 connman pygobject dbus-python"
 PKG_LONGDESC="CoreELEC-settings: is a settings dialog for CoreELEC"
 
-PKG_MAKE_OPTS_TARGET="DISTRONAME=${DISTRONAME} ADDON_VERSION=21.3.5 ROOT_PASSWORD=${ROOT_PASSWORD}"
+PKG_MAKE_OPTS_TARGET="DISTRONAME=${DISTRONAME} ADDON_VERSION=21.3.6 ROOT_PASSWORD=${ROOT_PASSWORD}"
 
 if [ "${DISPLAYSERVER}" = "x11" ]; then
   PKG_DEPENDS_TARGET="${PKG_DEPENDS_TARGET} setxkbmap"
