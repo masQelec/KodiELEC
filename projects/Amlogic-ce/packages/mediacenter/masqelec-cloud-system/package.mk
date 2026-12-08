@@ -12,7 +12,7 @@ makeinstall_target() {
   local archive="${PKG_DIR}/sources/service.cloud.masqelec-${PKG_VERSION}.zip"
   local addons="${INSTALL}/usr/share/kodi/addons"
 
-  echo "59f2d3e458b667e652a5e6bcb0db0c722bfa8552d80fb084d4747ac597c3af1d  ${archive}" | sha256sum -c -
+  echo "c84eeb42c98399e76de08dfa1cbbad6d8191f997566c6f25ae332c46670baad5  ${archive}" | sha256sum -c -
   mkdir -p "${addons}"
   unzip -q "${archive}" -d "${addons}"
   cp -a "${PKG_DIR}/sources/repository.masQelec" "${addons}/"
