@@ -10,7 +10,7 @@ index 6c41ffb..93b96a5 100644
  #include "pvr/PVRManager.h"
  #include "pvr/addons/PVRClient.h"
  #include "pvr/recordings/PVRRecordings.h"
-@@ -26,6 +27,15 @@ CInputStreamPVRRecording::~CInputStreamPVRRecording()
+@@ -26,6 +27,16 @@ CInputStreamPVRRecording::~CInputStreamPVRRecording()
    Close();
  }
  
@@ -19,7 +19,8 @@ index 6c41ffb..93b96a5 100644
 +  m_aborted.store(true);
 +  if (m_client && m_client->ID() == "pvr.hts" &&
 +      (m_client->Version() == ADDON::CAddonVersion("21.2.6.2") ||
-+       m_client->Version() == ADDON::CAddonVersion("21.2.6.2.1")))
++       m_client->Version() == ADDON::CAddonVersion("21.2.6.2.1") ||
++       m_client->Version() == ADDON::CAddonVersion("21.3.0")))
 +    m_client->DemuxAbort();
 +}
 +
