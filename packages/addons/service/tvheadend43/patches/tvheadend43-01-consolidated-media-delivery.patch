@@ -1,5 +1,5 @@
 diff --git a/Makefile b/Makefile
-index 6f57b14f0..8d862b20d 100644
+index 6f57b14..8d862b2 100644
 --- a/Makefile
 +++ b/Makefile
 @@ -348,6 +348,7 @@ SRCS-2 += \
@@ -11,7 +11,7 @@ index 6f57b14f0..8d862b20d 100644
  	src/dvr/dvr_autorec.c \
  	src/dvr/dvr_timerec.c \
 diff --git a/configure b/configure
-index 38cc76c9b..30e63e52e 100755
+index 38cc76c..30e63e5 100755
 --- a/configure
 +++ b/configure
 @@ -495,7 +495,7 @@ if enabled hdhomerun_static; then
@@ -25,7 +25,7 @@ index 38cc76c9b..30e63e52e 100755
      fi
 diff --git a/docs/markdown/media-delivery-validation.md b/docs/markdown/media-delivery-validation.md
 new file mode 100644
-index 000000000..2bd6a6126
+index 0000000..2bd6a61
 --- /dev/null
 +++ b/docs/markdown/media-delivery-validation.md
 @@ -0,0 +1,22 @@
@@ -52,7 +52,7 @@ index 000000000..2bd6a6126
 +unbounded pending PES. Stopping an individual recording does not end a mux
 +shared by other subscribers.
 diff --git a/src/api.c b/src/api.c
-index f4b0f4db1..c4dd6a0bf 100644
+index f4b0f4d..c4dd6a0 100644
 --- a/src/api.c
 +++ b/src/api.c
 @@ -82,7 +82,7 @@ api_exec ( access_t *perm, const char *subsystem,
@@ -65,7 +65,7 @@ index f4b0f4db1..c4dd6a0bf 100644
    }
  
 diff --git a/src/api/api_mpegts.c b/src/api/api_mpegts.c
-index eacf07bab..60d1c0341 100644
+index eacf07b..60d1c03 100644
 --- a/src/api/api_mpegts.c
 +++ b/src/api/api_mpegts.c
 @@ -22,6 +22,9 @@
@@ -186,7 +186,7 @@ index eacf07bab..60d1c0341 100644
      { "mpegts/mux/class",          ACCESS_ADMIN, api_idnode_class, (void*)&mpegts_mux_class },
      { "mpegts/service/grid",       ACCESS_ADMIN, api_idnode_grid,  api_mpegts_service_grid },
 diff --git a/src/channels.c b/src/channels.c
-index 4bc422a5c..6f90bf140 100644
+index 4bc422a..6f90bf1 100644
 --- a/src/channels.c
 +++ b/src/channels.c
 @@ -1454,6 +1454,17 @@ static memoryinfo_t channels_memoryinfo = {
@@ -286,7 +286,7 @@ index 4bc422a5c..6f90bf140 100644
      htsmsg_destroy(c);
    }
 diff --git a/src/channels.h b/src/channels.h
-index 7b377487d..c3bcfae9f 100644
+index 7b37748..c3bcfae 100644
 --- a/src/channels.h
 +++ b/src/channels.h
 @@ -121,6 +121,7 @@ extern const idclass_t channel_class;
@@ -306,7 +306,7 @@ index 7b377487d..c3bcfae9f 100644
  int channel_tag_access(channel_tag_t *ct, struct access *a, int disabled);
  
 diff --git a/src/dvr/dvr.h b/src/dvr/dvr.h
-index 67ca44f2b..3e5d77e6a 100644
+index 67ca44f..3e5d77e 100644
 --- a/src/dvr/dvr.h
 +++ b/src/dvr/dvr.h
 @@ -293,6 +293,9 @@ typedef struct dvr_entry {
@@ -354,7 +354,7 @@ index 67ca44f2b..3e5d77e6a 100644
  void dvr_disk_space_boot(void);
  void dvr_disk_space_init(void);
 diff --git a/src/dvr/dvr_cutpoints.c b/src/dvr/dvr_cutpoints.c
-index ea55a254a..dfa5b9d05 100644
+index ea55a25..dfa5b9d 100644
 --- a/src/dvr/dvr_cutpoints.c
 +++ b/src/dvr/dvr_cutpoints.c
 @@ -138,14 +138,14 @@ dvr_parse_comskip
@@ -409,7 +409,7 @@ index ea55a254a..dfa5b9d05 100644
    path = alloca(strlen(s) + 5);
  
 diff --git a/src/dvr/dvr_db.c b/src/dvr/dvr_db.c
-index 8262c526b..1c94f96fb 100644
+index 8262c52..1c94f96 100644
 --- a/src/dvr/dvr_db.c
 +++ b/src/dvr/dvr_db.c
 @@ -32,6 +32,11 @@
@@ -1049,7 +1049,7 @@ index 8262c526b..1c94f96fb 100644
  
 diff --git a/src/dvr/dvr_fat32.h b/src/dvr/dvr_fat32.h
 new file mode 100644
-index 000000000..bf481328a
+index 0000000..bf48132
 --- /dev/null
 +++ b/src/dvr/dvr_fat32.h
 @@ -0,0 +1,50 @@
@@ -1104,7 +1104,7 @@ index 000000000..bf481328a
 +}
 +#endif
 diff --git a/src/dvr/dvr_inotify.c b/src/dvr/dvr_inotify.c
-index 77ae87caf..5a57bd156 100644
+index 77ae87c..5a57bd1 100644
 --- a/src/dvr/dvr_inotify.c
 +++ b/src/dvr/dvr_inotify.c
 @@ -89,6 +89,17 @@ void dvr_inotify_done ( void )
@@ -1144,7 +1144,7 @@ index 77ae87caf..5a57bd156 100644
  
          /* Simple case of names match */
 diff --git a/src/dvr/dvr_rec.c b/src/dvr/dvr_rec.c
-index 9597fc0aa..bb8e2bf99 100644
+index 9597fc0..bb8e2bf 100644
 --- a/src/dvr/dvr_rec.c
 +++ b/src/dvr/dvr_rec.c
 @@ -18,12 +18,17 @@
@@ -1932,7 +1932,7 @@ index 9597fc0aa..bb8e2bf99 100644
      dvr_spawn_cmd(de, dvr_postproc, NULL, 0);
 diff --git a/src/dvr/dvr_segment_view.h b/src/dvr/dvr_segment_view.h
 new file mode 100644
-index 000000000..0b39c0eca
+index 0000000..0b39c0e
 --- /dev/null
 +++ b/src/dvr/dvr_segment_view.h
 @@ -0,0 +1,118 @@
@@ -2056,7 +2056,7 @@ index 000000000..0b39c0eca
 +#endif
 diff --git a/src/dvr/dvr_ts_cc.h b/src/dvr/dvr_ts_cc.h
 new file mode 100644
-index 000000000..c0ce4eb24
+index 0000000..c0ce4eb
 --- /dev/null
 +++ b/src/dvr/dvr_ts_cc.h
 @@ -0,0 +1,65 @@
@@ -2127,7 +2127,7 @@ index 000000000..c0ce4eb24
 +#endif
 diff --git a/src/dvr/dvr_ts_view.h b/src/dvr/dvr_ts_view.h
 new file mode 100644
-index 000000000..ea62688d4
+index 0000000..ea62688
 --- /dev/null
 +++ b/src/dvr/dvr_ts_view.h
 @@ -0,0 +1,91 @@
@@ -2224,7 +2224,7 @@ index 000000000..ea62688d4
 +#endif
 diff --git a/src/dvr/dvr_usb_secure_open.c b/src/dvr/dvr_usb_secure_open.c
 new file mode 100644
-index 000000000..ed0eb72a8
+index 0000000..ed0eb72
 --- /dev/null
 +++ b/src/dvr/dvr_usb_secure_open.c
 @@ -0,0 +1,678 @@
@@ -2908,7 +2908,7 @@ index 000000000..ed0eb72a8
 +}
 diff --git a/src/dvr/dvr_usb_secure_open.h b/src/dvr/dvr_usb_secure_open.h
 new file mode 100644
-index 000000000..a679ee6ae
+index 0000000..a679ee6
 --- /dev/null
 +++ b/src/dvr/dvr_usb_secure_open.h
 @@ -0,0 +1,50 @@
@@ -2964,7 +2964,7 @@ index 000000000..a679ee6ae
 +#endif
 diff --git a/src/dvr/dvr_usb_storage.c b/src/dvr/dvr_usb_storage.c
 new file mode 100644
-index 000000000..22a9d960d
+index 0000000..22a9d96
 --- /dev/null
 +++ b/src/dvr/dvr_usb_storage.c
 @@ -0,0 +1,164 @@
@@ -3134,7 +3134,7 @@ index 000000000..22a9d960d
 +}
 diff --git a/src/dvr/dvr_usb_storage.h b/src/dvr/dvr_usb_storage.h
 new file mode 100644
-index 000000000..199fde3a3
+index 0000000..199fde3
 --- /dev/null
 +++ b/src/dvr/dvr_usb_storage.h
 @@ -0,0 +1,27 @@
@@ -3166,7 +3166,7 @@ index 000000000..199fde3a3
 +
 +#endif
 diff --git a/src/dvr/dvr_vfsmgr.c b/src/dvr/dvr_vfsmgr.c
-index ed44f437a..da262f6a6 100644
+index ed44f43..da262f6 100644
 --- a/src/dvr/dvr_vfsmgr.c
 +++ b/src/dvr/dvr_vfsmgr.c
 @@ -21,7 +21,12 @@
@@ -3836,7 +3836,7 @@ index ed44f437a..da262f6a6 100644
      *bused = dvr_bused;
      *btotal = dvr_btotal;
 diff --git a/src/epggrab/module/xmltv.c b/src/epggrab/module/xmltv.c
-index 7c085015d..9d1aec4d4 100644
+index 7c08501..9d1aec4 100644
 --- a/src/epggrab/module/xmltv.c
 +++ b/src/epggrab/module/xmltv.c
 @@ -50,6 +50,7 @@
@@ -3957,7 +3957,7 @@ index 7c085015d..9d1aec4d4 100644
      }
    }
 diff --git a/src/htsp_server.c b/src/htsp_server.c
-index 4efa3fdcf..056a9c25a 100644
+index 4efa3fd..e87f5d5 100644
 --- a/src/htsp_server.c
 +++ b/src/htsp_server.c
 @@ -18,6 +18,12 @@
@@ -4573,8 +4573,16 @@ index 4efa3fdcf..056a9c25a 100644
  }
  
  /**
+@@ -4483,6 +4876,7 @@ _htsp_get_subscription_status(int smcode)
+   case SM_CODE_INVALID_TARGET:
+     return "invalidTarget";
+   case SM_CODE_USER_ACCESS:
++  case SM_CODE_SOURCE_ACCESS:
+     return "userAccess";
+   case SM_CODE_USER_LIMIT:
+     return "userLimit";
 diff --git a/src/http.c b/src/http.c
-index e276d6fd0..ccc3aa96c 100644
+index e276d6f..ccc3aa9 100644
 --- a/src/http.c
 +++ b/src/http.c
 @@ -191,6 +191,7 @@ http_rc2str(int code)
@@ -4639,7 +4647,7 @@ index e276d6fd0..ccc3aa96c 100644
  
  /**
 diff --git a/src/http.h b/src/http.h
-index ddd13e855..b0206c2ee 100644
+index ddd13e8..b0206c2 100644
 --- a/src/http.h
 +++ b/src/http.h
 @@ -74,6 +74,7 @@ typedef struct http_arg {
@@ -4660,7 +4668,7 @@ index ddd13e855..b0206c2ee 100644
  
  void http_client_init ( void );
 diff --git a/src/httpc.c b/src/httpc.c
-index 613df4bd6..9efa0d62b 100644
+index 613df4b..a210e34 100644
 --- a/src/httpc.c
 +++ b/src/httpc.c
 @@ -153,7 +153,7 @@ http_port( http_client_t *hc, const char *scheme, int port )
@@ -4715,16 +4723,39 @@ index 613df4bd6..9efa0d62b 100644
      return -EINVAL;
    }
    if (strcmp(u->scheme, hc->hc_scheme) ||
-@@ -1399,8 +1398,7 @@ http_client_redirected ( http_client_t *hc )
+@@ -1389,22 +1388,21 @@ http_client_redirected ( http_client_t *hc )
+   location  = hc->hc_location;
+   location2 = hc->hc_location = NULL;
+ 
+-  if (location[0] == '\0' || location[0] == '/') {
+-    size_t size2 = strlen(hc->hc_scheme) + 3 + strlen(hc->hc_host) +
+-                   12 + strlen(location) + 1;
+-    location2 = alloca(size2);
+-    snprintf(location2, size2, "%s://%s:%i%s",
+-        hc->hc_scheme, hc->hc_host, hc->hc_port, location);
++  if ((location[0] == '\0' || location[0] == '/') &&
++      asprintf(&location2, "%s://%s:%i%s", hc->hc_scheme, hc->hc_host,
++               hc->hc_port, location) < 0) {
++    free(location);
++    return -ENOMEM;
+   }
  
    urlinit(&u);
-   if (urlparse(location2 ? location2 : location, &u)) {
+-  if (urlparse(location2 ? location2 : location, &u)) {
 -    tvherror(LS_HTTPC, "%04X: redirection - cannot parse url '%s'",
 -             shortid(hc), location2 ? location2 : location);
+-    free(location);
++  r = urlparse(location2 ? location2 : location, &u);
++  free(location2);
++  free(location);
++  if (r) {
 +    tvherror(LS_HTTPC, "%04X: redirection - invalid URL", shortid(hc));
-     free(location);
      return -EIO;
    }
+-  free(location);
+ 
+   r = http_client_simple_reconnect(hc, &u, hc->hc_redirv);
+ 
 @@ -1490,7 +1488,9 @@ http_client_thread ( void *p )
        }
        hc->hc_running = 1;
@@ -4776,7 +4807,7 @@ index 613df4bd6..9efa0d62b 100644
    http_poll = NULL;
    tvh_mutex_unlock(&http_lock);
 diff --git a/src/idnode.c b/src/idnode.c
-index 49b811c0e..c25d4ac74 100644
+index 49b811c..c25d4ac 100644
 --- a/src/idnode.c
 +++ b/src/idnode.c
 @@ -48,6 +48,11 @@ static RB_HEAD(,idclass_link)   idrootclasses;
@@ -4916,7 +4947,7 @@ index 49b811c0e..c25d4ac74 100644
  idnode_done(void)
  {
 diff --git a/src/idnode.h b/src/idnode.h
-index edda48840..92fd62f49 100644
+index edda488..92fd62f 100644
 --- a/src/idnode.h
 +++ b/src/idnode.h
 @@ -210,6 +210,9 @@ extern tvh_mutex_t idnode_mutex;
@@ -4930,7 +4961,7 @@ index edda48840..92fd62f49 100644
  
  static inline void idnode_lock(void)
 diff --git a/src/input/mpegts.h b/src/input/mpegts.h
-index 4fac03e63..4f711a554 100644
+index 4fac03e..4f711a5 100644
 --- a/src/input/mpegts.h
 +++ b/src/input/mpegts.h
 @@ -129,6 +129,8 @@ struct mpegts_packet
@@ -4983,7 +5014,7 @@ index 4fac03e63..4f711a554 100644
  mpegts_pid_t * mpegts_input_open_pid
    ( mpegts_input_t *mi, mpegts_mux_t *mm, int pid, int type, int weight,
 diff --git a/src/input/mpegts/iptv/iptv.c b/src/input/mpegts/iptv/iptv.c
-index bb0985ef8..5c7551957 100644
+index bb0985e..5c75519 100644
 --- a/src/input/mpegts/iptv/iptv.c
 +++ b/src/input/mpegts/iptv/iptv.c
 @@ -208,6 +208,8 @@ iptv_input_is_enabled
@@ -5170,15 +5201,16 @@ index bb0985ef8..5c7551957 100644
    input->mi_display_name   = iptv_input_display_name;
    input->mi_enabled        = 1;
 diff --git a/src/input/mpegts/iptv/iptv_auto.c b/src/input/mpegts/iptv/iptv_auto.c
-index 617df6b28..cf2bf32c2 100644
+index 617df6b..38d09f5 100644
 --- a/src/input/mpegts/iptv/iptv_auto.c
 +++ b/src/input/mpegts/iptv/iptv_auto.c
-@@ -20,14 +20,43 @@
+@@ -20,14 +20,44 @@
  #include "tvheadend.h"
  #include "http.h"
  #include "iptv_private.h"
 +#include "input/mpegts/mpegts_mux_sched.h"
  #include "channels.h"
++#include "bouquet.h"
 +#include "subscriptions.h"
 +#include "dvr/dvr.h"
 +#include "htsp_server.h"
@@ -5217,7 +5249,7 @@ index 617df6b28..cf2bf32c2 100644
  typedef struct auto_private {
    iptv_network_t *in_network;
    download_t      in_download;
-@@ -67,316 +96,2866 @@ static int _epgcfg_from_str(const char *str, char *manual, size_t manual_len)
+@@ -67,316 +97,3022 @@ static int _epgcfg_from_str(const char *str, char *manual, size_t manual_len)
  /*
   *
   */
@@ -7241,16 +7273,7 @@ index 617df6b28..cf2bf32c2 100644
 +  char *text, *hash = NULL;
 +  size_t used = 0;
 +  ssize_t len;
- 
--  m = parse_m3u(data, in->in_ctx_charset, host_url);
--  items = htsmsg_get_list(m, "items");
--  if (items) {
--    HTSMSG_FOREACH(f, items) {
--      if ((item = htsmsg_field_get_map(f)) == NULL) continue;
--      iptv_auto_network_process_m3u_item(in, last_url,
--                                         remove_args, ignore_args, ignore_path,
--                                         chnum, item, &total, &count);
--      
++
 +  fd = openat(dir, "playlist.m3u", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
 +  if (fd < 0) return NULL;
 +  if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
@@ -7269,11 +7292,8 @@ index 617df6b28..cf2bf32c2 100644
 +    if (read(fd, &extra, 1) == 0) {
 +      text[used] = 0;
 +      hash = sha256sum(text, 1);
-     }
-   }
--  htsmsg_destroy(m);
--  if (total == 0)
--    ret = -1;
++    }
++  }
 +  free(text);
 +
 +done:
@@ -7354,7 +7374,16 @@ index 617df6b28..cf2bf32c2 100644
 +{
 +  char *data = htsmsg_json_serialize_to_str(record, 0);
 +  char *hash = data ? sha256sum(data, 1) : NULL;
-+
+ 
+-  m = parse_m3u(data, in->in_ctx_charset, host_url);
+-  items = htsmsg_get_list(m, "items");
+-  if (items) {
+-    HTSMSG_FOREACH(f, items) {
+-      if ((item = htsmsg_field_get_map(f)) == NULL) continue;
+-      iptv_auto_network_process_m3u_item(in, last_url,
+-                                         remove_args, ignore_args, ignore_path,
+-                                         chnum, item, &total, &count);
+-      
 +  free(data);
 +  return hash;
 +}
@@ -7369,6 +7398,17 @@ index 617df6b28..cf2bf32c2 100644
 +  return same;
 +}
 +
++static bouquet_t *
++iptv_transition_bouquet(iptv_network_t *in)
++{
++  mpegts_network_t *mn = (mpegts_network_t *)in;
++  char source[128];
++
++  if (!mn->mn_bouquet || mn->mn_bouquet_source(mn, source, sizeof(source)))
++    return NULL;
++  return bouquet_find_by_source(NULL, source, 0);
++}
++
 +/* Replay the durable decision before creating any of the affected idnodes. */
 +int
 +iptv_auto_recover_playlist(iptv_network_t *in)
@@ -7377,7 +7417,9 @@ index 617df6b28..cf2bf32c2 100644
 +  const char *uuid = idnode_uuid_as_str(&in->mn_id, ubuf);
 +  htsmsg_t *journal, *rows, *muxes, *records, *retired, *channels, *tags;
 +  htsmsg_field_t *field;
-+  const char *playlist = NULL;
++  const char *playlist = NULL, *bouquet_id = NULL;
++  bouquet_t *bouquet = NULL;
++  htsmsg_t *bouquet_next = NULL;
 +  char *old_hash = NULL, *new_hash = NULL;
 +  int fd, playlist_dir = -1, replace = 0, rc = -1;
 +  int enabled = in->mn_enabled, version;
@@ -7396,7 +7438,7 @@ index 617df6b28..cf2bf32c2 100644
 +  records = htsmsg_create_map();
 +  retired = htsmsg_create_map();
 +  version = journal ? htsmsg_get_u32_or_default(journal, "version", 0) : 0;
-+  if (!rows || !muxes || (version != 1 && version != 2 && version != 3))
++  if (!rows || !muxes || (version < 1 || version > 4))
 +    goto done;
 +  if (version >= 2) {
 +    const char *current_url = htsmsg_get_str(journal, "playlist_url");
@@ -7417,6 +7459,22 @@ index 617df6b28..cf2bf32c2 100644
 +    if (enabled != htsmsg_get_bool_or_default(journal, "enabled", 0))
 +      goto done;
 +  }
++  if (version == 4) {
++    htsmsg_t *row = htsmsg_get_map(journal, "bouquet"), *existing;
++    bouquet_id = row ? htsmsg_get_str(row, "uuid") : NULL;
++    bouquet_next = row ? htsmsg_get_map(row, "next") : NULL;
++    bouquet = iptv_transition_bouquet(in);
++    if (!bouquet || !iptv_transition_uuid(bouquet_id) ||
++        bouquet != bouquet_find_by_uuid(bouquet_id) || !bouquet_next ||
++        !htsmsg_get_map(bouquet_next, "services"))
++      goto done;
++    existing = hts_settings_load("bouquet/%s", bouquet_id);
++    int valid = existing &&
++        (iptv_transition_record_matches(existing, htsmsg_get_str(row, "before")) ||
++         iptv_transition_record_matches(existing, htsmsg_get_str(row, "after")));
++    if (existing) htsmsg_destroy(existing);
++    if (!valid) goto done;
++  }
 +  /* A crash can leave settings' temporary file next to a committed mux. */
 +  HTSMSG_FOREACH(field, muxes)
 +    if (iptv_transition_uuid(htsmsg_field_name(field))) expected++;
@@ -7432,14 +7490,14 @@ index 617df6b28..cf2bf32c2 100644
 +      goto done;
 +    record = htsmsg_get_map(muxes, id);
 +    if (record) accounted++;
-+    added = version == 3 ? htsmsg_get_map(row, "create") : NULL;
-+    retire_hash = version == 3 ? htsmsg_get_str(row, "retire_hash") : NULL;
++    added = version >= 3 ? htsmsg_get_map(row, "create") : NULL;
++    retire_hash = version >= 3 ? htsmsg_get_str(row, "retire_hash") : NULL;
 +    if (retire_hash) {
 +      if (added || (record && !iptv_transition_record_matches(record, retire_hash)))
 +        goto done;
 +      htsmsg_add_u32(retired, id, 1);
 +      continue;
-+    }
+     }
 +    if (added) {
 +      if (record && !iptv_transition_record_matches(record, htsmsg_get_str(row, "create_hash")))
 +        goto done;
@@ -7448,7 +7506,10 @@ index 617df6b28..cf2bf32c2 100644
 +      goto done;
 +    }
 +    htsmsg_add_msg(records, id, htsmsg_copy(record));
-+  }
+   }
+-  htsmsg_destroy(m);
+-  if (total == 0)
+-    ret = -1;
 +  if (htsmsg_is_empty(records) || accounted != expected)
 +    goto done;
 +  if (channels) HTSMSG_FOREACH(field, channels) {
@@ -7527,6 +7588,8 @@ index 617df6b28..cf2bf32c2 100644
 +                                  htsmsg_field_name(field)))
 +      goto done;
 +  }
++  if (bouquet_next && hts_settings_save_durable(bouquet_next, "bouquet/%s", bouquet_id))
++    goto done;
 +  if (snprintf(directory, sizeof(directory), "%s/" IPTV_NETWORK_SETTINGS,
 +               hts_settings_get_root(), uuid) >= sizeof(directory))
 +    goto done;
@@ -7540,11 +7603,32 @@ index 617df6b28..cf2bf32c2 100644
 +  free(old_hash);
 +  free(new_hash);
 +  if (playlist_dir >= 0) close(playlist_dir);
-+  if (!rc && version >= 2)
++  if (!rc && version >= 2) {
++    if (bouquet_next) {
++      /* bouquet_init() has already loaded the old service list. */
++      if (bouquet->bq_services_waiting) htsmsg_destroy(bouquet->bq_services_waiting);
++      bouquet->bq_services_waiting = htsmsg_copy(htsmsg_get_map(bouquet_next, "services"));
++      bouquet->bq_services_seen = htsmsg_get_u32_or_default(bouquet_next, "services_seen", 0);
++    }
 +    in->mn_enabled = enabled;
++  }
 +  if (rc && channels) HTSMSG_FOREACH(field, channels) {
 +    const char *id = htsmsg_field_name(field);
 +    if (iptv_transition_uuid(id)) channel_block_at_startup(id);
++  }
++  if (rc && (bouquet = iptv_transition_bouquet(in))) {
++    char bbuf[UUID_HEX_SIZE];
++    const char *id = idnode_uuid_as_str(&bouquet->bq_id, bbuf);
++    htsmsg_t *configs = hts_settings_load("channel/config");
++    if (configs) {
++      HTSMSG_FOREACH(field, configs) {
++        htsmsg_t *conf = htsmsg_field_get_map(field);
++        if (conf && iptv_transition_uuid(htsmsg_field_name(field)) &&
++            iptv_cuid_same_text(htsmsg_get_str(conf, "bouquet"), id))
++          channel_block_at_startup(htsmsg_field_name(field));
++      }
++      htsmsg_destroy(configs);
++    }
 +  }
 +  if (rc && tags) HTSMSG_FOREACH(field, tags) {
 +    const char *id = htsmsg_field_name(field);
@@ -7850,7 +7934,7 @@ index 617df6b28..cf2bf32c2 100644
 +
 +static int
 +iptv_transition_retire_channel(htsmsg_t *channels, channel_t *ch,
-+                               mpegts_mux_t *mm, htsmsg_t *attested)
++                               mpegts_mux_t *mm, htsmsg_t *attested, bouquet_t *bouquet)
 +{
 +  char ubuf[UUID_HEX_SIZE];
 +  const char *id = idnode_uuid_as_str(&ch->ch_id, ubuf);
@@ -7859,7 +7943,8 @@ index 617df6b28..cf2bf32c2 100644
 +  char *before;
 +  int rc;
 +
-+  if (!iptv_transition_attested(attested, id) || ch->ch_bouquet ||
++  if (!iptv_transition_attested(attested, id) ||
++      (ch->ch_bouquet && ch->ch_bouquet != bouquet) ||
 +      !LIST_EMPTY(&ch->ch_subscriptions) || !LIST_EMPTY(&ch->ch_autorecs) ||
 +      !LIST_EMPTY(&ch->ch_timerecs))
 +    return -1;
@@ -7895,6 +7980,8 @@ index 617df6b28..cf2bf32c2 100644
 +    }
 +  }
 +
++  if (ch->ch_bouquet) htsmsg_delete_field(conf, "bouquet");
++
 +  /* Keep the channel UUID for historical DVR and EPG references. A
 +   * retired channel has no service and is hidden from normal PVR. */
 +  htsmsg_delete_field(conf, "enabled");
@@ -7908,7 +7995,8 @@ index 617df6b28..cf2bf32c2 100644
 +
 +static int
 +iptv_transition_mux_referenced(mpegts_mux_t *mm, const char *id,
-+                               htsmsg_t *channels, htsmsg_t *attested)
++                               htsmsg_t *channels, htsmsg_t *attested,
++                               bouquet_t *bouquet, htsmsg_t *members)
 +{
 +  mpegts_service_t *ms;
 +  mpegts_mux_sched_t *schedule;
@@ -7918,21 +8006,46 @@ index 617df6b28..cf2bf32c2 100644
 +      return 1;
 +  LIST_FOREACH(ms, &mm->mm_services, s_dvb_mux_link) {
 +    idnode_list_mapping_t *link;
-+    if (!LIST_EMPTY(&ms->s_subscriptions) || !LIST_EMPTY(&ms->s_lcns) ||
++    service_lcn_t *lcn;
++    char ubuf[UUID_HEX_SIZE];
++    if (!LIST_EMPTY(&ms->s_subscriptions) ||
 +        ms->s_masters.is_count || ms->s_slaves.is_count)
 +      return 1;
++    LIST_FOREACH(lcn, &ms->s_lcns, sl_link)
++      if (!bouquet || lcn->sl_bouquet != bouquet)
++        return 1;
++    if (members)
++      htsmsg_delete_field(members, idnode_uuid_as_str(&ms->s_id, ubuf));
 +    LIST_FOREACH(link, &ms->s_channels, ilm_in1_link)
 +      if (!attested || iptv_transition_retire_channel(channels,
-+                (channel_t *)link->ilm_in2, mm, attested))
++                (channel_t *)link->ilm_in2, mm, attested, bouquet))
 +        return 1;
 +  }
 +  return 0;
 +}
 +
 +static int
++iptv_transition_bouquet_lcn(htsmsg_t *members, const char *service,
++                            htsmsg_t *metadata, int64_t fallback)
++{
++  htsmsg_t *entry = htsmsg_get_map(members, service);
++  const char *number = htsmsg_get_str(metadata, "channel_number");
++  int64_t lcn = number ? channel_get_number_from_str(number) : 0;
++
++  if (lcn <= 0) lcn = fallback;
++  if (lcn <= 0) return -1;
++  if (entry && htsmsg_get_s64_or_default(entry, "lcn", 0) == lcn)
++    return 0;
++  if (!entry) entry = htsmsg_add_msg(members, service, htsmsg_create_map());
++  htsmsg_delete_field(entry, "lcn");
++  htsmsg_add_s64(entry, "lcn", lcn);
++  return 0;
++}
++
++static int
 +iptv_transition_new_mux(iptv_network_t *in, htsmsg_t *rows,
 +                        iptv_cuid_plan_t *entry, size_t position, htsmsg_t *channels,
-+                        htsmsg_t *tags)
++                        htsmsg_t *tags, htsmsg_t *members, const char *bouquet_id)
 +{
 +  tvh_uuid_t mux_uuid, service_uuid;
 +  char mux_id[UUID_HEX_SIZE], service_id[UUID_HEX_SIZE];
@@ -7961,6 +8074,7 @@ index 617df6b28..cf2bf32c2 100644
 +  service = htsmsg_add_msg(htsmsg_add_msg(conf, "services", htsmsg_create_map()),
 +                           service_id, htsmsg_create_map());
 +  htsmsg_add_u32(service, "sid", in->in_service_id);
++  htsmsg_add_u32(service, "pmt", SERVICE_PMT_AUTO);
 +  htsmsg_add_u32(service, "dvb_servicetype", 1);
 +  char *text = iptv_transition_group_text(entry->item);
 +  if (!text) return -1;
@@ -7968,10 +8082,14 @@ index 617df6b28..cf2bf32c2 100644
 +  htsmsg_add_str(conf, "iptv_tags", text);
 +  free(text);
 +  if (!desired) return -1;
++  if (members && iptv_transition_bouquet_lcn(members, service_id, metadata, 0)) {
++    htsmsg_destroy(desired);
++    return -1;
++  }
 +  if (channels) {
 +    tvh_uuid_t channel_uuid;
 +    char channel_id[UUID_HEX_SIZE];
-+    if (in->mn_bouquet || uuid_set(&channel_uuid, NULL)) {
++    if (uuid_set(&channel_uuid, NULL)) {
 +      htsmsg_destroy(desired);
 +      return -1;
 +    }
@@ -7993,6 +8111,7 @@ index 617df6b28..cf2bf32c2 100644
 +    free(ledger);
 +    htsmsg_add_bool(channel_config, "enabled", 1);
 +    htsmsg_add_bool(channel_config, "autoname", 1);
++    if (bouquet_id) htsmsg_add_str(channel_config, "bouquet", bouquet_id);
 +    htsmsg_add_str(htsmsg_add_msg(channel_config, "services", htsmsg_create_list()), NULL, service_id);
 +    if (iptv_transition_channel_record(channels, channel_id, channel_config, NULL)) {
 +      htsmsg_destroy(desired);
@@ -8018,6 +8137,10 @@ index 617df6b28..cf2bf32c2 100644
 +  const char *reason = "invalid_mux_settings";
 +  htsmsg_t *journal, *rows, *channels, *tags;
 +  char *prior_hash, *new_hash;
++  char bouquet_ubuf[UUID_HEX_SIZE], *bouquet_before = NULL;
++  const char *bouquet_id = NULL;
++  bouquet_t *bouquet = NULL;
++  htsmsg_t *bouquet_next = NULL, *members = NULL;
 +  size_t i;
 +  int dir, changes = 0;
 +
@@ -8082,7 +8205,7 @@ index 617df6b28..cf2bf32c2 100644
 +    return "stale_playlist";
 +  }
 +  journal = htsmsg_create_map();
-+  htsmsg_add_u32(journal, "version", 3);
++
 +  htsmsg_add_u32(journal, "enabled", in->mn_enabled != 0);
 +  htsmsg_add_str(journal, "playlist_url", in->in_url);
 +  htsmsg_add_str(journal, "playlist_old", prior_hash);
@@ -8093,11 +8216,29 @@ index 617df6b28..cf2bf32c2 100644
 +  rows = htsmsg_add_msg(journal, "muxes", htsmsg_create_map());
 +  channels = htsmsg_add_msg(journal, "channels", htsmsg_create_map());
 +  tags = htsmsg_add_msg(journal, "tags", htsmsg_create_map());
++  bouquet = iptv_transition_bouquet(in);
++  if (bouquet && bouquet->bq_enabled && bouquet->bq_maptoch) {
++    reason = "bouquet_mapping_not_safe";
++    bouquet_id = idnode_uuid_as_str(&bouquet->bq_id, bouquet_ubuf);
++    bouquet_next = hts_settings_load("bouquet/%s", bouquet_id);
++    members = bouquet_next ? htsmsg_get_map(bouquet_next, "services") : NULL;
++    if (!members || !(bouquet_before = iptv_transition_record_hash(bouquet_next)))
++      goto done;
++  }
++  if (!members) {
++    bouquet = NULL;
++    if (in->mn_bouquet && iptv_transition_list_count(channel_add)) {
++      reason = "bouquet_mapping_not_safe";
++      goto done;
++    }
++  }
++  htsmsg_add_u32(journal, "version", members ? 4 : 3);
++  reason = "invalid_mux_settings";
 +  LIST_FOREACH(mm, &in->mn_muxes, mm_network_link) {
 +    char mbuf[UUID_HEX_SIZE];
 +    const char *id = idnode_uuid_as_str(&mm->mm_id, mbuf);
 +    if (iptv_transition_attested(remove, id) &&
-+        iptv_transition_mux_referenced(mm, id, channels, channel_remove)) {
++        iptv_transition_mux_referenced(mm, id, channels, channel_remove, bouquet, members)) {
 +      reason = "removal_has_references";
 +      goto done;
 +    }
@@ -8113,7 +8254,12 @@ index 617df6b28..cf2bf32c2 100644
 +    htsmsg_t *row, *record;
 +    if (!im) {
 +      int add_channel = iptv_transition_attested(channel_add, htsmsg_get_str(plan[i].item, "CUID"));
-+      if (iptv_transition_new_mux(in, rows, &plan[i], i, add_channel ? channels : NULL, tags))
++      if (members && !add_channel) {
++        reason = "bouquet_channel_addition_not_attested";
++        goto done;
++      }
++      if (iptv_transition_new_mux(in, rows, &plan[i], i,
++                                  add_channel ? channels : NULL, tags, members, bouquet_id))
 +        goto done;
 +      added_channels += add_channel;
 +      changes = 1;
@@ -8130,6 +8276,20 @@ index 617df6b28..cf2bf32c2 100644
 +    htsmsg_add_str(row, "cuid", cuid);
 +    htsmsg_add_str(row, "url", plan[i].url);
 +    changes |= iptv_transition_metadata(in, row, plan[i].item, i, im);
++    if (members) {
++      mpegts_service_t *ms;
++      LIST_FOREACH(ms, &im->mm_services, s_dvb_mux_link) {
++        char sbuf[UUID_HEX_SIZE];
++        const char *service_id = idnode_uuid_as_str(&ms->s_id, sbuf);
++        if (!htsmsg_get_map(members, service_id)) {
++          reason = "bouquet_mapping_not_safe";
++          goto done;
++        }
++        if (iptv_transition_bouquet_lcn(members, service_id, htsmsg_get_map(row, "metadata"),
++                                        mpegts_service_channel_number((service_t *)ms)))
++          goto done;
++      }
++    }
 +    int group_changes = iptv_transition_groups(tags, channels, row, &plan[i]);
 +    if (group_changes < 0) {
 +      reason = "group_mapping_not_safe";
@@ -8170,6 +8330,24 @@ index 617df6b28..cf2bf32c2 100644
 +    }
 +    changes = 1;
 +  }
++  if (bouquet_next) {
++    char *hash;
++    size_t seen = iptv_transition_list_count(members);
++    if (htsmsg_get_u32_or_default(bouquet_next, "services_seen", 0) != seen) {
++      htsmsg_delete_field(bouquet_next, "services_seen");
++      htsmsg_add_u32(bouquet_next, "services_seen", seen);
++    }
++    hash = iptv_transition_record_hash(bouquet_next);
++    if (!hash) goto done;
++    htsmsg_t *record = htsmsg_add_msg(journal, "bouquet", htsmsg_create_map());
++    htsmsg_add_str(record, "uuid", bouquet_id);
++    htsmsg_add_str(record, "before", bouquet_before);
++    htsmsg_add_str(record, "after", hash);
++    changes |= strcmp(hash, bouquet_before) != 0;
++    free(hash);
++    htsmsg_add_msg(record, "next", bouquet_next);
++    bouquet_next = NULL;
++  }
 +  if (!changes) {
 +    htsmsg_add_str(result, "status", "unchanged");
 +  } else {
@@ -8189,6 +8367,8 @@ index 617df6b28..cf2bf32c2 100644
 +  reason = NULL;
 +
 +done:
++  free(bouquet_before);
++  if (bouquet_next) htsmsg_destroy(bouquet_next);
 +  htsmsg_destroy(journal);
 +  return reason;
 +}
@@ -8206,6 +8386,14 @@ index 617df6b28..cf2bf32c2 100644
 +  htsmsg_add_str(snapshot, "origin", origin ?: "");
 +  if (rejections) htsmsg_add_str(snapshot, "reject_matches", rejections);
 +  htsmsg_add_msg(snapshot, "network", in->mn_config_save((mpegts_network_t *)in, NULL, 0));
++  bouquet_t *bouquet = iptv_transition_bouquet(in);
++  if (bouquet) {
++    char ubuf[UUID_HEX_SIZE];
++    htsmsg_t *properties = htsmsg_create_map();
++    idnode_save(&bouquet->bq_id, properties);
++    htsmsg_add_str(snapshot, "bouquet_uuid", idnode_uuid_as_str(&bouquet->bq_id, ubuf));
++    htsmsg_add_msg(snapshot, "bouquet", properties);
++  }
 +  muxes = htsmsg_add_msg(snapshot, "muxes", htsmsg_create_map());
 +  LIST_FOREACH(mm, &in->mn_muxes, mm_network_link) {
 +    char ubuf[UUID_HEX_SIZE];
@@ -8353,7 +8541,7 @@ index 617df6b28..cf2bf32c2 100644
  static int
  iptv_auto_network_process(void *aux, const char *last_url,
                            const char *host_url, char *data, size_t len)
-@@ -384,30 +2963,15 @@ iptv_auto_network_process(void *aux, const char *last_url,
+@@ -384,30 +3120,15 @@ iptv_auto_network_process(void *aux, const char *last_url,
    auto_private_t *ap = aux;
    iptv_network_t *in = ap->in_network;
    mpegts_mux_t *mm, *mm2;
@@ -8387,7 +8575,7 @@ index 617df6b28..cf2bf32c2 100644
  
    LIST_FOREACH(mm, &in->mn_muxes, mm_network_link)
      ((iptv_mux_t *)mm)->im_delete_flag = 1;
-@@ -428,6 +2992,16 @@ iptv_auto_network_process(void *aux, const char *last_url,
+@@ -428,6 +3149,16 @@ iptv_auto_network_process(void *aux, const char *last_url,
      for (mm = LIST_FIRST(&in->mn_muxes); mm; mm = mm2) {
        mm2 = LIST_NEXT(mm, mm_network_link);
        if (((iptv_mux_t *)mm)->im_delete_flag) {
@@ -8404,7 +8592,7 @@ index 617df6b28..cf2bf32c2 100644
          mm->mm_delete(mm, 1);
          count++;
        }
-@@ -437,7 +3011,7 @@ iptv_auto_network_process(void *aux, const char *last_url,
+@@ -437,7 +3168,7 @@ iptv_auto_network_process(void *aux, const char *last_url,
    } else {
      LIST_FOREACH(mm, &in->mn_muxes, mm_network_link)
        ((iptv_mux_t *)mm)->im_delete_flag = 0;
@@ -8413,7 +8601,7 @@ index 617df6b28..cf2bf32c2 100644
    }
  
    return -1;
-@@ -462,7 +3036,7 @@ iptv_auto_network_trigger0(void *aux)
+@@ -462,7 +3193,7 @@ iptv_auto_network_trigger0(void *aux)
    auto_private_t *ap = aux;
    iptv_network_t *in = ap->in_network;
  
@@ -8423,7 +8611,7 @@ index 617df6b28..cf2bf32c2 100644
    mtimer_arm_rel(&ap->in_auto_timer, iptv_auto_network_trigger0, ap,
                   sec2mono(MAX(1, in->in_refetch_period) * 60));
 diff --git a/src/input/mpegts/iptv/iptv_http.c b/src/input/mpegts/iptv/iptv_http.c
-index 329436ca2..79949625e 100644
+index 329436c..e3b34d7 100644
 --- a/src/input/mpegts/iptv/iptv_http.c
 +++ b/src/input/mpegts/iptv/iptv_http.c
 @@ -20,6 +20,7 @@
@@ -8434,10 +8622,11 @@ index 329436ca2..79949625e 100644
  #include "http.h"
  #include "misc/m3u.h"
  #include "openssl/aes.h"
-@@ -29,21 +30,39 @@
+@@ -29,21 +30,40 @@
  #endif
  
  #define HLS_SI_TBL_ANALYZE (4*188)
++#define HLS_PLAYLIST_BUFFER_LIMIT (4U * 1024U * 1024U)
 +#define HLS_SEGMENT_BUFFER_LIMIT (32U * 1024U * 1024U)
  
  typedef struct http_priv {
@@ -8475,7 +8664,7 @@ index 329436ca2..79949625e 100644
    char          *hls_url;
    uint8_t        hls_url2;
    uint8_t        hls_encrypted;
-@@ -63,6 +82,44 @@ typedef struct http_priv {
+@@ -63,6 +83,44 @@ typedef struct http_priv {
  
  static int iptv_http_complete_key ( http_client_t *hc );
  
@@ -8507,7 +8696,7 @@ index 329436ca2..79949625e 100644
 +    tvhinfo(LS_IPTV, "HTTP input ended: status=%d result=%d",
 +            code, result);
 +    if (code == HTTP_STATUS_UNAUTHORIZED || code == HTTP_STATUS_FORBIDDEN)
-+      iptv_input_terminal(hp->mi, hp->im, SM_CODE_NO_ACCESS);
++      iptv_input_terminal(hp->mi, hp->im, SM_CODE_SOURCE_ACCESS);
 +    else if (hp->finite_end || (code >= 400 && code < 500 &&
 +                                code != 408 && code != 429))
 +      iptv_input_terminal(hp->mi, hp->im, SM_CODE_NO_INPUT);
@@ -8520,7 +8709,7 @@ index 329436ca2..79949625e 100644
  /*
   *
   */
-@@ -89,13 +146,12 @@ iptv_http_get_url( http_priv_t *hp, htsmsg_t *m )
+@@ -89,13 +147,12 @@ iptv_http_get_url( http_priv_t *hp, htsmsg_t *m )
          hp->hls_url = strdup(hp->hc->hc_url);
      }
      if (seq >= 0 && hp->hls_seq) {
@@ -8539,7 +8728,7 @@ index 329436ca2..79949625e 100644
      } else {
        if (seq >= 0)
          hp->hls_seq = seq;
-@@ -141,7 +197,7 @@ iptv_http_get_url( http_priv_t *hp, htsmsg_t *m )
+@@ -141,7 +198,7 @@ iptv_http_get_url( http_priv_t *hp, htsmsg_t *m )
            hp->hls_m3u = m;
            htsmsg_destroy(hp->hls_key);
            hp->hls_key = key;
@@ -8548,7 +8737,7 @@ index 329436ca2..79949625e 100644
          }
          return (char *)s;
        }
-@@ -150,10 +206,8 @@ iptv_http_get_url( http_priv_t *hp, htsmsg_t *m )
+@@ -150,10 +207,8 @@ iptv_http_get_url( http_priv_t *hp, htsmsg_t *m )
    if (sel && hp->hls_url == NULL) {
      inf = htsmsg_get_map(sel, "stream-inf");
      bandwidth = htsmsg_get_s64_or_default(inf, "BANDWIDTH", 0);
@@ -8561,7 +8750,7 @@ index 329436ca2..79949625e 100644
      s = htsmsg_get_str(sel, "m3u-url");
      if (s && s[0]) {
        free(hp->hls_url);
-@@ -183,21 +237,89 @@ iptv_http_data_aes128 ( http_priv_t *hp, sbuf_t *sb, int off )
+@@ -183,21 +238,89 @@ iptv_http_data_aes128 ( http_priv_t *hp, sbuf_t *sb, int off )
  static void
  iptv_http_kick_cb( void *aux )
  {
@@ -8661,7 +8850,7 @@ index 329436ca2..79949625e 100644
  }
  
  /*
-@@ -211,7 +333,7 @@ iptv_http_header ( http_client_t *hc )
+@@ -211,7 +334,7 @@ iptv_http_header ( http_client_t *hc )
    char *argv[3], *s;
    int n;
  
@@ -8670,7 +8859,7 @@ index 329436ca2..79949625e 100644
      return 0;
    im = hp->im;
    if (im == NULL)
-@@ -230,6 +352,15 @@ iptv_http_header ( http_client_t *hc )
+@@ -230,6 +353,15 @@ iptv_http_header ( http_client_t *hc )
           strcasecmp(s, "application/x-mpegurl") == 0 ||
           strcasecmp(s, "application/apple.vnd.mpegurl") == 0 ||
           strcasecmp(s, "application/vnd.apple.mpegurl") == 0)) {
@@ -8686,7 +8875,7 @@ index 329436ca2..79949625e 100644
        if (hp->m3u_header > 10) {
          hp->m3u_header = 0;
          return 0;
-@@ -245,6 +376,31 @@ iptv_http_header ( http_client_t *hc )
+@@ -245,6 +377,31 @@ iptv_http_header ( http_client_t *hc )
    hp->m3u_header = 0;
    hp->off = 0;
    tvh_mutex_lock(&iptv_lock);
@@ -8718,7 +8907,7 @@ index 329436ca2..79949625e 100644
    iptv_input_recv_flush(im);
    tvh_mutex_unlock(&iptv_lock);
  
-@@ -261,9 +417,10 @@ iptv_http_data
+@@ -261,26 +418,47 @@ iptv_http_data
    http_priv_t *hp = hc->hc_aux;
    iptv_mux_t *im;
    int pause = 0, off, rem;
@@ -8730,7 +8919,12 @@ index 329436ca2..79949625e 100644
        hc->hc_code != HTTP_STATUS_OK)
      return 0;
  
-@@ -274,13 +431,31 @@ iptv_http_data
+   im = hp->im;
+ 
+   if (hp->m3u_header) {
++    if (len > HLS_PLAYLIST_BUFFER_LIMIT - hp->m3u_sbuf.sb_ptr)
++      return -EOVERFLOW;
+     sbuf_append(&hp->m3u_sbuf, buf, len);
      return 0;
    }
    if (hc->hc_data_complete == iptv_http_complete_key) {
@@ -8762,7 +8956,7 @@ index 329436ca2..79949625e 100644
    if (hp->hls_encrypted) {
      off = sb->sb_ptr;
      if (hp->hls_aes128.tmp_len + len >= AES_BLOCK_SIZE) {
-@@ -307,34 +482,50 @@ iptv_http_data
+@@ -307,34 +485,50 @@ iptv_http_data
      len = sb->sb_ptr - off;
      assert((len % 16) == 0);
      iptv_http_data_aes128(hp, sb, off);
@@ -8820,7 +9014,7 @@ index 329436ca2..79949625e 100644
      tvh_mutex_lock(&hc->hc_mutex);
      hc->hc_keepalive = 0;
      r = http_client_simple_reconnect(hc, &u, HTTP_VERSION_1_1);
-@@ -342,72 +533,133 @@ iptv_http_reconnect ( http_client_t *hc, const char *url )
+@@ -342,72 +536,133 @@ iptv_http_reconnect ( http_client_t *hc, const char *url )
      if (r < 0)
        tvherror(LS_IPTV, "cannot reopen http client: %d'", r);
    } else {
@@ -9011,7 +9205,7 @@ index 329436ca2..79949625e 100644
  }
  
  static int
-@@ -418,10 +670,11 @@ iptv_http_complete
+@@ -418,10 +673,11 @@ iptv_http_complete
    const char *s;
    char *url;
    htsmsg_t *m, *m2;
@@ -9025,7 +9219,13 @@ index 329436ca2..79949625e 100644
      return 0;
  
    if (hp->m3u_header) {
-@@ -439,10 +692,18 @@ url:
+@@ -435,14 +691,24 @@ iptv_http_complete
+     }
+     m = parse_m3u((char *)hp->m3u_sbuf.sb_data, NULL, hp->host_url);
+     sbuf_free(&hp->m3u_sbuf);
++    if (!m)
++      return -ENOMEM;
+ url:
      url = iptv_http_get_url(hp, m);
      if (hp->hls_m3u == m)
        m = NULL;
@@ -9045,7 +9245,7 @@ index 329436ca2..79949625e 100644
          goto end;
        }
        memset(&hp->hls_aes128.iv, 0, sizeof(hp->hls_aes128.iv));
-@@ -450,22 +711,37 @@ url:
+@@ -450,22 +716,37 @@ url:
        if (s != NULL) {
          if (s[0] != '0' || (s[1] != 'x' && s[1] != 'X') ||
              strlen(s) != (AES_BLOCK_SIZE * 2) + 2) {
@@ -9089,7 +9289,7 @@ index 329436ca2..79949625e 100644
        hp->hls_encrypted = 1;
        if (strcmp(hp->hls_key_url ?: "", s)) {
          free(hp->hls_key_url);
-@@ -477,19 +753,20 @@ url:
+@@ -477,19 +758,20 @@ url:
          sbuf_reset(&hp->key_sbuf, 32);
        }
      }
@@ -9117,7 +9317,7 @@ index 329436ca2..79949625e 100644
      if (hp->hls_url && hp->hls_m3u) {
        m = hp->hls_m3u;
        hp->hls_m3u = NULL;
-@@ -501,13 +778,16 @@ fin:
+@@ -501,13 +783,16 @@ fin:
            url = strdup(hp->hls_url);
            goto new_m3u;
          }
@@ -9135,7 +9335,7 @@ index 329436ca2..79949625e 100644
  }
  
  static int
-@@ -515,22 +795,24 @@ iptv_http_complete_key
+@@ -515,22 +800,24 @@ iptv_http_complete_key
    ( http_client_t *hc )
  {
    http_priv_t *hp = hc->hc_aux;
@@ -9164,7 +9364,7 @@ index 329436ca2..79949625e 100644
  }
  
  /*
-@@ -542,7 +824,7 @@ iptv_http_create_header
+@@ -542,7 +829,7 @@ iptv_http_create_header
  {
    http_priv_t *hp = hc->hc_aux;
  
@@ -9173,7 +9373,7 @@ index 329436ca2..79949625e 100644
      return;
    http_client_basic_args(hc, h, url, keepalive);
    http_client_add_args(hc, h, hp->im->mm_iptv_hdr);
-@@ -558,55 +840,171 @@ iptv_http_free( http_priv_t *hp )
+@@ -558,55 +845,171 @@ iptv_http_free( http_priv_t *hp )
      http_client_close(hp->hc);
    sbuf_free(&hp->m3u_sbuf);
    sbuf_free(&hp->key_sbuf);
@@ -9368,7 +9568,7 @@ index 329436ca2..79949625e 100644
    return 0;
  }
  
-@@ -619,12 +1017,10 @@ iptv_http_stop
+@@ -619,12 +1022,10 @@ iptv_http_stop
  {
    http_priv_t *hp = im->im_data;
  
@@ -9385,7 +9585,7 @@ index 329436ca2..79949625e 100644
    im->im_data = NULL;
    iptv_http_free(hp);
  }
-@@ -640,7 +1036,19 @@ iptv_http_pause
+@@ -640,7 +1041,19 @@ iptv_http_pause
    http_priv_t *hp = im->im_data;
  
    assert(pause == 0);
@@ -9406,7 +9606,7 @@ index 329436ca2..79949625e 100644
  }
  
  /*
-@@ -656,14 +1064,16 @@ iptv_http_init ( void )
+@@ -656,14 +1069,16 @@ iptv_http_init ( void )
        .buffer_limit = 5000,
        .start  = iptv_http_start,
        .stop   = iptv_http_stop,
@@ -9426,7 +9626,7 @@ index 329436ca2..79949625e 100644
    };
    iptv_handler_register(ih, 2);
 diff --git a/src/input/mpegts/iptv/iptv_libav.c b/src/input/mpegts/iptv/iptv_libav.c
-index 75ccc9752..55408c36b 100644
+index 75ccc97..d3322ed 100644
 --- a/src/input/mpegts/iptv/iptv_libav.c
 +++ b/src/input/mpegts/iptv/iptv_libav.c
 @@ -18,23 +18,42 @@
@@ -10054,7 +10254,7 @@ index 75ccc9752..55408c36b 100644
 +  if (la->terminal_pending) {
 +    int reason = (la->terminal_error == AVERROR_HTTP_UNAUTHORIZED ||
 +                  la->terminal_error == AVERROR_HTTP_FORBIDDEN) ?
-+                 SM_CODE_NO_ACCESS : SM_CODE_NO_INPUT;
++                 SM_CODE_SOURCE_ACCESS : SM_CODE_NO_INPUT;
 +    tvhinfo(LS_IPTV, "libav: terminal input event received: %s",
 +            av_err2str(la->terminal_error));
 +    /* Never report success to a scheduled DVR on premature EOF. */
@@ -10105,7 +10305,7 @@ index 75ccc9752..55408c36b 100644
    };
    iptv_handler_register(ih, ARRAY_SIZE(ih));
 diff --git a/src/input/mpegts/iptv/iptv_mux.c b/src/input/mpegts/iptv/iptv_mux.c
-index 1c34cb30d..e39948098 100644
+index 1c34cb3..3e3af13 100644
 --- a/src/input/mpegts/iptv/iptv_mux.c
 +++ b/src/input/mpegts/iptv/iptv_mux.c
 @@ -157,6 +157,13 @@ const idclass_t iptv_mux_class =
@@ -10174,7 +10374,22 @@ index 1c34cb30d..e39948098 100644
    /* Callbacks */
    im->mm_display_name     = iptv_mux_display_name;
    im->mm_config_save      = iptv_mux_config_save;
-@@ -428,3 +450,18 @@ iptv_mux_create0 ( iptv_network_t *in, const char *uuid, htsmsg_t *conf )
+@@ -411,7 +433,13 @@ iptv_mux_create0 ( iptv_network_t *in, const char *uuid, htsmsg_t *conf )
+   if (c) {
+     HTSMSG_FOREACH(f, c) {
+       if (!(e = htsmsg_field_get_map(f))) continue;
+-      (void)iptv_service_create0(im, 0, 0, htsmsg_field_name(f), e);
++      ms = iptv_service_create0(im, 0, 0, htsmsg_field_name(f), e);
++      /* Older playlist transitions saved new services without a PMT. */
++      if (ms && in->mn_id.in_class == &iptv_auto_network_class &&
++          in->in_service_id && htsmsg_get_u32_or_default(e, "sid", 0) == in->in_service_id &&
++          ms->s_components.set_pmt_pid == 0 &&
++          htsmsg_is_empty(htsmsg_get_list(e, "stream")))
++        ms->s_components.set_pmt_pid = SERVICE_PMT_AUTO;
+     }
+   } else if (in->in_service_id) {
+     conf = htsmsg_create_map();
+@@ -428,3 +456,18 @@ iptv_mux_create0 ( iptv_network_t *in, const char *uuid, htsmsg_t *conf )
  
    return im;
  }
@@ -10195,7 +10410,7 @@ index 1c34cb30d..e39948098 100644
 +}
 diff --git a/src/input/mpegts/iptv/iptv_pes_header.h b/src/input/mpegts/iptv/iptv_pes_header.h
 new file mode 100644
-index 000000000..a08787548
+index 0000000..a087875
 --- /dev/null
 +++ b/src/input/mpegts/iptv/iptv_pes_header.h
 @@ -0,0 +1,79 @@
@@ -10280,7 +10495,7 @@ index 000000000..a08787548
 +#endif
 diff --git a/src/input/mpegts/iptv/iptv_pes_queue.h b/src/input/mpegts/iptv/iptv_pes_queue.h
 new file mode 100644
-index 000000000..bf6d7124f
+index 0000000..bf6d712
 --- /dev/null
 +++ b/src/input/mpegts/iptv/iptv_pes_queue.h
 @@ -0,0 +1,180 @@
@@ -10465,7 +10680,7 @@ index 000000000..bf6d7124f
 +}
 +#endif
 diff --git a/src/input/mpegts/iptv/iptv_private.h b/src/input/mpegts/iptv/iptv_private.h
-index dbf49c2a1..144ab2b51 100644
+index dbf49c2..144ab2b 100644
 --- a/src/input/mpegts/iptv/iptv_private.h
 +++ b/src/input/mpegts/iptv/iptv_private.h
 @@ -47,6 +47,8 @@ struct iptv_handler
@@ -10546,7 +10761,7 @@ index dbf49c2a1..144ab2b51 100644
  
 diff --git a/src/input/mpegts/iptv/iptv_program_map.h b/src/input/mpegts/iptv/iptv_program_map.h
 new file mode 100644
-index 000000000..79a6e8721
+index 0000000..79a6e87
 --- /dev/null
 +++ b/src/input/mpegts/iptv/iptv_program_map.h
 @@ -0,0 +1,268 @@
@@ -10819,7 +11034,7 @@ index 000000000..79a6e8721
 +}
 +#endif
 diff --git a/src/input/mpegts/iptv/iptv_service.c b/src/input/mpegts/iptv/iptv_service.c
-index b8a6f8539..d1d7a8edc 100644
+index b8a6f85..d1d7a8e 100644
 --- a/src/input/mpegts/iptv/iptv_service.c
 +++ b/src/input/mpegts/iptv/iptv_service.c
 @@ -106,27 +106,48 @@ iptv_service_channel_epgid ( service_t *s )
@@ -10888,7 +11103,7 @@ index b8a6f8539..d1d7a8edc 100644
   */
 diff --git a/src/input/mpegts/iptv/iptv_stream_recovery.h b/src/input/mpegts/iptv/iptv_stream_recovery.h
 new file mode 100644
-index 000000000..7befc1217
+index 0000000..7befc12
 --- /dev/null
 +++ b/src/input/mpegts/iptv/iptv_stream_recovery.h
 @@ -0,0 +1,390 @@
@@ -11284,7 +11499,7 @@ index 000000000..7befc1217
 +#endif
 diff --git a/src/input/mpegts/iptv/iptv_ts_recovery.h b/src/input/mpegts/iptv/iptv_ts_recovery.h
 new file mode 100644
-index 000000000..16eaafc19
+index 0000000..16eaafc
 --- /dev/null
 +++ b/src/input/mpegts/iptv/iptv_ts_recovery.h
 @@ -0,0 +1,251 @@
@@ -11540,7 +11755,7 @@ index 000000000..16eaafc19
 +
 +#endif
 diff --git a/src/input/mpegts/mpegts_input.c b/src/input/mpegts/mpegts_input.c
-index c4856b08c..42c41f865 100644
+index c4856b0..42c41f8 100644
 --- a/src/input/mpegts/mpegts_input.c
 +++ b/src/input/mpegts/mpegts_input.c
 @@ -1005,6 +1005,7 @@ mpegts_input_stopping_mux
@@ -11659,7 +11874,7 @@ index c4856b08c..42c41f865 100644
      tvh_mutex_lock(&mi->mi_output_lock);
      mpegts_input_table_waiting(mi, mp->mp_mux);
 diff --git a/src/input/mpegts/mpegts_mux.c b/src/input/mpegts/mpegts_mux.c
-index 5d66f143e..1306d5ff2 100644
+index 5d66f14..1306d5f 100644
 --- a/src/input/mpegts/mpegts_mux.c
 +++ b/src/input/mpegts/mpegts_mux.c
 @@ -1272,7 +1272,7 @@ mpegts_mux_create0
@@ -11694,7 +11909,7 @@ index 5d66f143e..1306d5ff2 100644
  mpegts_mux_save ( mpegts_mux_t *mm, htsmsg_t *c, int refs )
  {
 diff --git a/src/input/mpegts/mpegts_network.c b/src/input/mpegts/mpegts_network.c
-index 332761037..00748fe89 100644
+index 3327610..00748fe 100644
 --- a/src/input/mpegts/mpegts_network.c
 +++ b/src/input/mpegts/mpegts_network.c
 @@ -130,6 +130,15 @@ mpegts_network_class_get_scanq_length ( void *ptr )
@@ -11728,7 +11943,7 @@ index 332761037..00748fe89 100644
         .type     = PT_BOOL,
         .id       = "wizard",
 diff --git a/src/input/mpegts/mpegts_service.c b/src/input/mpegts/mpegts_service.c
-index 034fed77f..5aef7c50c 100644
+index 034fed7..5aef7c5 100644
 --- a/src/input/mpegts/mpegts_service.c
 +++ b/src/input/mpegts/mpegts_service.c
 @@ -604,6 +604,18 @@ mpegts_service_grace_period(service_t *t)
@@ -11767,7 +11982,7 @@ index 034fed77f..5aef7c50c 100644
    s->s_channel_name   = mpegts_service_channel_name;
    s->s_source         = mpegts_service_source;
 diff --git a/src/input/mpegts/scanfile.c b/src/input/mpegts/scanfile.c
-index df8a8fbb6..6397dd359 100644
+index df8a8fb..6397dd3 100644
 --- a/src/input/mpegts/scanfile.c
 +++ b/src/input/mpegts/scanfile.c
 @@ -922,7 +922,7 @@ scanfile_init ( const char *muxconf_path, int lock )
@@ -11780,7 +11995,7 @@ index df8a8fbb6..6397dd359 100644
  
    if (!initialized) {
 diff --git a/src/input/mpegts/tsdemux.c b/src/input/mpegts/tsdemux.c
-index dfa385e58..035590e3c 100644
+index dfa385e..035590e 100644
 --- a/src/input/mpegts/tsdemux.c
 +++ b/src/input/mpegts/tsdemux.c
 @@ -302,11 +302,12 @@ ts_flush(mpegts_service_t *t, sbuf_t *sb)
@@ -11798,7 +12013,7 @@ index dfa385e58..035590e3c 100644
  
    sbuf_reset(sb, 2*TS_REMUX_BUFSIZE);
 diff --git a/src/input/mpegts/tvhdhomerun/tvhdhomerun.c b/src/input/mpegts/tvhdhomerun/tvhdhomerun.c
-index f8914d61b..aa08865dc 100644
+index f8914d6..aa08865 100644
 --- a/src/input/mpegts/tvhdhomerun/tvhdhomerun.c
 +++ b/src/input/mpegts/tvhdhomerun/tvhdhomerun.c
 @@ -17,7 +17,7 @@
@@ -11811,7 +12026,7 @@ index f8914d61b..aa08865dc 100644
  #include "tvheadend.h"
  #include "input.h"
 diff --git a/src/input/mpegts/tvhdhomerun/tvhdhomerun_frontend.c b/src/input/mpegts/tvhdhomerun/tvhdhomerun_frontend.c
-index 3be98fb25..23de40312 100644
+index 3be98fb..23de403 100644
 --- a/src/input/mpegts/tvhdhomerun/tvhdhomerun_frontend.c
 +++ b/src/input/mpegts/tvhdhomerun/tvhdhomerun_frontend.c
 @@ -17,7 +17,7 @@
@@ -11824,7 +12039,7 @@ index 3be98fb25..23de40312 100644
  #include <fcntl.h>
  #include "tvheadend.h"
 diff --git a/src/libav.c b/src/libav.c
-index 04f5dd23f..0cb0f631c 100644
+index 04f5dd2..0cb0f63 100644
 --- a/src/libav.c
 +++ b/src/libav.c
 @@ -10,76 +10,94 @@
@@ -11982,7 +12197,7 @@ index 04f5dd23f..0cb0f631c 100644
  }
  
 diff --git a/src/main.c b/src/main.c
-index fa13fb665..f175828b9 100644
+index fa13fb6..f175828 100644
 --- a/src/main.c
 +++ b/src/main.c
 @@ -1416,6 +1416,8 @@ main(int argc, char **argv)
@@ -11995,10 +12210,20 @@ index fa13fb665..f175828b9 100644
    tvhftrace(LS_MAIN, mpegts_done);
  #endif
 diff --git a/src/misc/m3u.c b/src/misc/m3u.c
-index cc5dc48e6..f1e46fd2b 100644
+index cc5dc48..ed67bbf 100644
 --- a/src/misc/m3u.c
 +++ b/src/misc/m3u.c
-@@ -98,6 +98,21 @@ static const char *get_url
+@@ -91,30 +91,59 @@ static int is_full_url(const char *url)
+  *
+  */
+ static const char *get_url
+-  (char *buf, size_t buflen, const char *rel, const char *url)
++  (char **resolved, const char *rel, const char *url)
+ {
+-  char *url2, *p;
++  const char *p;
++  size_t prefix, suffix;
+   int l;
  
    if (url == NULL)
      return rel;
@@ -12020,7 +12245,49 @@ index cc5dc48e6..f1e46fd2b 100644
    if ((l = is_full_url(url)) == 0 || is_full_url(rel))
      return rel;
  
-@@ -126,7 +141,7 @@ htsmsg_t *parse_m3u
+-  url2 = tvh_strdupa(url);
+-  if (rel[0] == '/') {
+-    p = strchr(url2 + l, '/');
+-    if (p == NULL)
+-      return rel;
+-    *p = '\0';
++  const char *authority_end = url + l + strcspn(url + l, "/?#");
++  const char *path_end = authority_end + strcspn(authority_end, "?#");
++  int slash = 0;
++  if (rel[0] == '/' && rel[1] == '/') {
++    prefix = l - 2;
++  } else if (rel[0] == '/') {
++    prefix = authority_end - url;
++  } else if (rel[0] == '?') {
++    prefix = path_end - url;
+   } else {
+-    p = strrchr(url2 + l, '/');
+-    if (p == NULL)
+-      return rel;
+-    *(p + 1) = '\0';
++    p = path_end;
++    while (p > authority_end && p[-1] != '/')
++      p--;
++    prefix = p - url;
++    slash = p == authority_end;
+   }
+-  snprintf(buf, buflen, "%s%s", url2, rel);
+-  return buf;
++  suffix = strlen(rel);
++  if (suffix >= SIZE_MAX - prefix - slash)
++    return NULL;
++  *resolved = malloc(prefix + slash + suffix + 1);
++  if (!*resolved)
++    return NULL;
++  memcpy(*resolved, url, prefix);
++  if (slash)
++    (*resolved)[prefix++] = '/';
++  memcpy(*resolved + prefix, rel, suffix + 1);
++  return *resolved;
+ }
+ 
+ /*
+@@ -126,10 +155,9 @@ htsmsg_t *parse_m3u
    char *p, *x, *y;
    char *charset_id = intlconv_charset_id(charset, 0, 1);
    const char *multi_name;
@@ -12028,8 +12295,11 @@ index cc5dc48e6..f1e46fd2b 100644
 +  int delim, pending_extinf = 0, incomplete_extinf = 0;
    htsmsg_t *m = htsmsg_create_map();
    htsmsg_t *item = NULL, *l = NULL, *t, *key = NULL;
-   char buf[512];
-@@ -140,6 +155,9 @@ htsmsg_t *parse_m3u
+-  char buf[512];
+ 
+   while (*data && *data <= ' ') data++;
+   p = data;
+@@ -140,6 +168,9 @@ htsmsg_t *parse_m3u
    }
    while (*data) {
      if (strncmp(data, "#EXTINF:", 8) == 0) {
@@ -12039,15 +12309,36 @@ index cc5dc48e6..f1e46fd2b 100644
        if (item == NULL)
          item = htsmsg_create_map();
        data += 8;
-@@ -279,6 +297,7 @@ multi:
+@@ -254,6 +285,9 @@ multi:
+     if (*p == '#')
+       continue;
+     if (*p && *p > ' ') {
++      char *resolved = NULL;
++      const char *uri;
++
+       if (item == NULL)
+         item = htsmsg_create_map();
+       if (strncmp(p, "http://", 7) == 0 ||
+@@ -278,7 +312,17 @@ multi:
+           htsmsg_add_msg(item, "m3u-http-headers", t);
        }
  
-       htsmsg_add_str(item, "m3u-url", get_url(buf, sizeof(buf), p, url));
+-      htsmsg_add_str(item, "m3u-url", get_url(buf, sizeof(buf), p, url));
++      uri = get_url(&resolved, p, url);
++      if (!uri) {
++        htsmsg_destroy(item);
++        htsmsg_destroy(l);
++        htsmsg_destroy(key);
++        htsmsg_destroy(m);
++        return NULL;
++      }
++      htsmsg_add_str(item, "m3u-url", uri);
++      free(resolved);
 +      pending_extinf = 0;
      } else if (item) {
        htsmsg_destroy(item);
        item = NULL;
-@@ -299,6 +318,8 @@ multi:
+@@ -299,6 +343,8 @@ multi:
      l = htsmsg_create_list();
    if (item != NULL)
      htsmsg_destroy(item);
@@ -12057,7 +12348,7 @@ index cc5dc48e6..f1e46fd2b 100644
    return m;
  }
 diff --git a/src/muxer.h b/src/muxer.h
-index 55a9a2947..9256a966e 100644
+index 55a9a29..9256a96 100644
 --- a/src/muxer.h
 +++ b/src/muxer.h
 @@ -112,7 +112,8 @@ struct service;
@@ -12102,7 +12393,7 @@ index 55a9a2947..9256a966e 100644
    { if(m && fd >= 0) return m->m_open_stream(m, fd); return -1; }
  
 diff --git a/src/muxer/muxer_audioes.c b/src/muxer/muxer_audioes.c
-index ab0ca2884..8da3dcdd9 100644
+index ab0ca28..8da3dcd 100644
 --- a/src/muxer/muxer_audioes.c
 +++ b/src/muxer/muxer_audioes.c
 @@ -164,6 +164,56 @@ audioes_muxer_open_stream(muxer_t *m, int fd)
@@ -12171,7 +12462,7 @@ index ab0ca2884..8da3dcdd9 100644
    am->m_init         = audioes_muxer_init;
    am->m_reconfigure  = audioes_muxer_reconfigure;
 diff --git a/src/muxer/muxer_libav.c b/src/muxer/muxer_libav.c
-index 92bdf6a3d..550d3d8c5 100644
+index 92bdf6a..550d3d8 100644
 --- a/src/muxer/muxer_libav.c
 +++ b/src/muxer/muxer_libav.c
 @@ -44,6 +44,7 @@ typedef struct lav_muxer {
@@ -12401,7 +12692,7 @@ index 92bdf6a3d..550d3d8c5 100644
  
    return (muxer_t*)lm;
 diff --git a/src/muxer/muxer_mkv.c b/src/muxer/muxer_mkv.c
-index 13b437987..386e713dd 100644
+index 13b4379..386e713 100644
 --- a/src/muxer/muxer_mkv.c
 +++ b/src/muxer/muxer_mkv.c
 @@ -134,6 +134,7 @@ typedef struct mk_muxer {
@@ -12538,7 +12829,7 @@ index 13b437987..386e713dd 100644
    mk->m_init         = mkv_muxer_init;
    mk->m_reconfigure  = mkv_muxer_reconfigure;
 diff --git a/src/muxer/muxer_pass.c b/src/muxer/muxer_pass.c
-index 22e874167..d4303df1a 100644
+index 22e8741..d4303df 100644
 --- a/src/muxer/muxer_pass.c
 +++ b/src/muxer/muxer_pass.c
 @@ -29,14 +29,22 @@
@@ -13394,7 +13685,7 @@ index 22e874167..d4303df1a 100644
    pm->m_reconfigure  = pass_muxer_reconfigure;
    pm->m_mime         = pass_muxer_mime;
 diff --git a/src/service.c b/src/service.c
-index c65301666..0078f92da 100644
+index c653016..0078f92 100644
 --- a/src/service.c
 +++ b/src/service.c
 @@ -351,6 +351,10 @@ service_start(service_t *t, int instance, int weight, int flags,
@@ -13447,7 +13738,7 @@ index c65301666..0078f92da 100644
                     sec2mono(t->s_timeout));
  }
 diff --git a/src/service.h b/src/service.h
-index d4833848f..8ef217187 100644
+index d483384..8ef2171 100644
 --- a/src/service.h
 +++ b/src/service.h
 @@ -223,6 +223,10 @@ typedef struct service {
@@ -13462,7 +13753,7 @@ index d4833848f..8ef217187 100644
  
    void (*s_unref)(struct service *t);
 diff --git a/src/settings.c b/src/settings.c
-index da98a249a..6a0f369da 100644
+index da98a24..6a0f369 100644
 --- a/src/settings.c
 +++ b/src/settings.c
 @@ -128,27 +128,24 @@ hts_settings_buildpath
@@ -13574,7 +13865,7 @@ index da98a249a..6a0f369da 100644
  
  /**
 diff --git a/src/settings.h b/src/settings.h
-index bf8524628..e1ade3b56 100644
+index bf85246..e1ade3b 100644
 --- a/src/settings.h
 +++ b/src/settings.h
 @@ -31,6 +31,7 @@ void hts_settings_init(const char *confpath);
@@ -13586,7 +13877,7 @@ index bf8524628..e1ade3b56 100644
  htsmsg_t *hts_settings_load(const char *pathfmt, ...);
  
 diff --git a/src/streaming.c b/src/streaming.c
-index 54f48b9ec..09304f440 100644
+index 54f48b9..e10f1e1 100644
 --- a/src/streaming.c
 +++ b/src/streaming.c
 @@ -78,6 +78,7 @@ streaming_queue_deliver(void *opauqe, streaming_message_t *sm)
@@ -13605,11 +13896,28 @@ index 54f48b9ec..09304f440 100644
  }
  
  /**
+@@ -507,6 +509,8 @@ streaming_code2txt(int code)
+     return N_("No descrambler");
+   case SM_CODE_NO_ACCESS:
+     return N_("No access");
++  case SM_CODE_SOURCE_ACCESS:
++    return N_("Access denied by the streaming source");
+   case SM_CODE_NO_INPUT:
+     return N_("No input detected");
+   case SM_CODE_NO_SPACE:
 diff --git a/src/streaming.h b/src/streaming.h
-index c90034358..2e85f1efb 100644
+index c900343..4e5f44f 100644
 --- a/src/streaming.h
 +++ b/src/streaming.h
-@@ -360,6 +360,7 @@ struct streaming_queue {
+@@ -299,6 +299,7 @@ enum streaming_message_type {
+ #define SM_CODE_NO_ACCESS                 401
+ #define SM_CODE_NO_INPUT                  402
+ #define SM_CODE_NO_SPACE                  403
++#define SM_CODE_SOURCE_ACCESS             404
+ 
+ /**
+  * Signal
+@@ -360,6 +361,7 @@ struct streaming_queue {
  
    size_t      sq_maxsize;  /* Max queue size (bytes) */
    size_t      sq_size;     /* Actual queue size (bytes) - only data */
@@ -13618,7 +13926,7 @@ index c90034358..2e85f1efb 100644
    struct streaming_message_queue sq_queue;
  
 diff --git a/src/subscriptions.c b/src/subscriptions.c
-index 08f490e1d..6ff3b186f 100644
+index 08f490e..6ff3b18 100644
 --- a/src/subscriptions.c
 +++ b/src/subscriptions.c
 @@ -130,16 +130,22 @@ subscription_unlink_service0(th_subscription_t *s, int reason, int resched)
@@ -13678,7 +13986,7 @@ index 08f490e1d..6ff3b186f 100644
      if (s->ths_flags & SUBSCRIPTION_ONESHOT) continue;
  
 diff --git a/src/subscriptions.h b/src/subscriptions.h
-index 1416f3747..c7ba5cd42 100644
+index 1416f37..c7ba5cd 100644
 --- a/src/subscriptions.h
 +++ b/src/subscriptions.h
 @@ -81,6 +81,7 @@ typedef struct th_subscription {
@@ -13698,7 +14006,7 @@ index 1416f3747..c7ba5cd42 100644
  void subscription_set_weight(th_subscription_t *s, unsigned int weight);
  
 diff --git a/src/transcoding/codec/internals.h b/src/transcoding/codec/internals.h
-index a76fb15c3..f9af1b20e 100644
+index a76fb15..f9af1b2 100644
 --- a/src/transcoding/codec/internals.h
 +++ b/src/transcoding/codec/internals.h
 @@ -256,7 +256,7 @@ void
@@ -13711,7 +14019,7 @@ index a76fb15c3..f9af1b20e 100644
  // aac
  #define FF_AV_PROFILE_AAC_MAIN                  AV_PROFILE_AAC_MAIN
 diff --git a/src/tvh_thread.c b/src/tvh_thread.c
-index 6a019d7a0..3cdabd646 100644
+index 6a019d7..3cdabd6 100644
 --- a/src/tvh_thread.c
 +++ b/src/tvh_thread.c
 @@ -102,9 +102,17 @@ tvh_thread_create
@@ -13747,8 +14055,125 @@ index 6a019d7a0..3cdabd646 100644
    return r;
  }
  
+diff --git a/src/url.c b/src/url.c
+index 77a1eaa..852cf23 100644
+--- a/src/url.c
++++ b/src/url.c
+@@ -101,7 +101,8 @@ urlparse ( const char *str, url_t *url )
+   UriParserStateA state;
+   UriPathSegmentA *path;
+   UriUriA uri;
+-  char *s, buf[256];
++  char *s;
++  size_t pathlen = 0;
+ 
+   if (str == NULL || url == NULL)
+     return -1;
+@@ -116,56 +117,48 @@ urlparse ( const char *str, url_t *url )
+   }
+   
+   /* Store raw */
+-  url->raw = strdup(str);
+-
+-  /* Copy */
+-#define uri_copy(y, x)\
+-  if (x.first) {\
+-    size_t len = x.afterLast - x.first;\
+-    y = strndup(x.first, len);\
+-  }
+-#define uri_copy_static(y, s, x)\
+-  if (x.first) {\
+-    size_t len = x.afterLast - x.first;\
+-    if (len > sizeof(y) - 1) \
+-    { y[0] = '\0'; s = strndup(x.first, len); } else \
+-    { s = NULL; strlcpy(y, x.first, len + 1); }\
+-  } else {\
+-    s = NULL;\
+-    y[0] = '\0';\
+-  }
++  if (!(url->raw = strdup(str)))
++    goto fail;
++#define uri_copy(y, x) \
++  do { \
++    if ((x).first && !((y) = strndup((x).first, (x).afterLast - (x).first))) \
++      goto fail; \
++  } while (0)
+   uri_copy(url->scheme, uri.scheme);
+-  uri_copy(url->host,   uri.hostText);
+-  uri_copy(url->user,   uri.userInfo);
+-  uri_copy(url->query,  uri.query);
+-  uri_copy(url->frag,   uri.fragment);
+-  uri_copy_static(buf, s, uri.portText);
+-  if (s) {
+-    url->port = atoi(s);
+-    free(s);
+-  } else if (*buf)
+-    url->port = atoi(buf);
+-  else
+-    url->port = 0;
+-  path       = uri.pathHead;
+-  while (path) {
+-    uri_copy_static(buf, s, path->text);
+-    if (url->path)
+-      url->path = realloc(url->path, strlen(url->path) + strlen(s ?: buf) + 2);
+-    else
+-      url->path = calloc(1, strlen(s ?: buf) + 2);
+-    strcat(url->path, "/");
+-    strcat(url->path, s ?: buf);
+-    path = path->next;
+-    free(s);
++  uri_copy(url->host, uri.hostText);
++  uri_copy(url->user, uri.userInfo);
++  uri_copy(url->query, uri.query);
++  uri_copy(url->frag, uri.fragment);
++  s = NULL;
++  uri_copy(s, uri.portText);
++  url->port = s ? atoi(s) : 0;
++  free(s);
++#undef uri_copy
++  for (path = uri.pathHead; path; path = path->next) {
++    size_t len = path->text.afterLast - path->text.first;
++    if (len >= SIZE_MAX - pathlen - 1)
++      goto fail;
++    pathlen += len + 1;
++  }
++  if (pathlen) {
++    s = url->path = malloc(pathlen + 1);
++    if (!s)
++      goto fail;
++    for (path = uri.pathHead; path; path = path->next) {
++      size_t len = path->text.afterLast - path->text.first;
++      *s++ = '/';
++      memcpy(s, path->text.first, len);
++      s += len;
++    }
++    *s = 0;
+   }
+-  // TODO: query/fragment
+ 
+   /* Split user/pass */
+   if (url->user) {
+     s = strstr(url->user, ":");
+     if (s) {
+-      url->pass = strdup(s + 1);
++      if (!(url->pass = strdup(s + 1)))
++        goto fail;
+       *s = 0;
+     }
+   }
+@@ -173,6 +166,10 @@ urlparse ( const char *str, url_t *url )
+   /* Cleanup */
+   uriFreeUriMembersA(&uri);
+   return 0;
++fail:
++  uriFreeUriMembersA(&uri);
++  urlreset(url);
++  return -1;
+ }
+ 
+ void
 diff --git a/src/utils.c b/src/utils.c
-index bc6401d22..4dc4f9798 100644
+index bc6401d..4dc4f97 100644
 --- a/src/utils.c
 +++ b/src/utils.c
 @@ -899,18 +899,42 @@ deferred_unlink_dir_cb(void *s, int dearmed)
@@ -13807,7 +14232,7 @@ index bc6401d22..4dc4f9798 100644
    }
  
 diff --git a/src/webui/static-vue/src/views/__tests__/DvrLayout.test.ts b/src/webui/static-vue/src/views/__tests__/DvrLayout.test.ts
-index 10ac54f86..7dd084c81 100644
+index 10ac54f..7dd084c 100644
 --- a/src/webui/static-vue/src/views/__tests__/DvrLayout.test.ts
 +++ b/src/webui/static-vue/src/views/__tests__/DvrLayout.test.ts
 @@ -61,12 +61,12 @@ describe('DvrLayout — L2 tab filter by uilevel', () => {
@@ -13901,7 +14326,7 @@ index 10ac54f86..7dd084c81 100644
    })
  })
 diff --git a/src/webui/static-vue/src/views/configuration/DvbNetworksView.vue b/src/webui/static-vue/src/views/configuration/DvbNetworksView.vue
-index 429a6d429..43c9c22f5 100644
+index 429a6d4..43c9c22 100644
 --- a/src/webui/static-vue/src/views/configuration/DvbNetworksView.vue
 +++ b/src/webui/static-vue/src/views/configuration/DvbNetworksView.vue
 @@ -37,7 +37,7 @@ import IdnodeEditor from '@/components/IdnodeEditor.vue'
@@ -13947,7 +14372,7 @@ index 429a6d429..43c9c22f5 100644
  }
  </script>
 diff --git a/src/webui/static-vue/src/views/configuration/__tests__/DvbNetworksView.test.ts b/src/webui/static-vue/src/views/configuration/__tests__/DvbNetworksView.test.ts
-index 9b4fd82a4..abc71d7ce 100644
+index 9b4fd82..abc71d7 100644
 --- a/src/webui/static-vue/src/views/configuration/__tests__/DvbNetworksView.test.ts
 +++ b/src/webui/static-vue/src/views/configuration/__tests__/DvbNetworksView.test.ts
 @@ -5,7 +5,8 @@
@@ -13986,7 +14411,7 @@ index 9b4fd82a4..abc71d7ce 100644
    stubs.runForceScanTests({
      view: DvbNetworksView,
 diff --git a/src/webui/webui.c b/src/webui/webui.c
-index 805747246..31b89443a 100644
+index 8057472..31b8944 100644
 --- a/src/webui/webui.c
 +++ b/src/webui/webui.c
 @@ -19,6 +19,7 @@
@@ -14399,7 +14824,7 @@ index 805747246..31b89443a 100644
  
  /**
 diff --git a/src/webui/webui.h b/src/webui/webui.h
-index 1a5db28a3..41d251565 100644
+index 1a5db28..41d2515 100644
 --- a/src/webui/webui.h
 +++ b/src/webui/webui.h
 @@ -50,9 +50,9 @@ int
@@ -14416,7 +14841,7 @@ index 1a5db28a3..41d251565 100644
  
 diff --git a/support/credential_log_audit.py b/support/credential_log_audit.py
 new file mode 100644
-index 000000000..fa46b1166
+index 0000000..fa46b11
 --- /dev/null
 +++ b/support/credential_log_audit.py
 @@ -0,0 +1,125 @@
@@ -14546,7 +14971,7 @@ index 000000000..fa46b1166
 +if __name__ == "__main__":
 +    sys.exit(main())
 diff --git a/support/doc/md_to_c.py b/support/doc/md_to_c.py
-index c009ed441..77daf6196 100755
+index c009ed4..77daf61 100755
 --- a/support/doc/md_to_c.py
 +++ b/support/doc/md_to_c.py
 @@ -409,11 +409,15 @@ def optimize(text):
@@ -14585,7 +15010,7 @@ index c009ed441..77daf6196 100755
    print(text)
 diff --git a/support/privacy_test_provider.py b/support/privacy_test_provider.py
 new file mode 100644
-index 000000000..bd5d9f432
+index 0000000..bd5d9f4
 --- /dev/null
 +++ b/support/privacy_test_provider.py
 @@ -0,0 +1,162 @@
@@ -14753,7 +15178,7 @@ index 000000000..bd5d9f432
 +    main()
 diff --git a/support/test_credential_log_audit.py b/support/test_credential_log_audit.py
 new file mode 100644
-index 000000000..235bf9ad1
+index 0000000..235bf9a
 --- /dev/null
 +++ b/support/test_credential_log_audit.py
 @@ -0,0 +1,134 @@
@@ -14893,7 +15318,7 @@ index 000000000..235bf9ad1
 +    unittest.main()
 diff --git a/support/test_dvr_fat32.c b/support/test_dvr_fat32.c
 new file mode 100644
-index 000000000..23ce217a3
+index 0000000..23ce217
 --- /dev/null
 +++ b/support/test_dvr_fat32.c
 @@ -0,0 +1,47 @@
@@ -14946,7 +15371,7 @@ index 000000000..23ce217a3
 +}
 diff --git a/support/test_dvr_segment_view.c b/support/test_dvr_segment_view.c
 new file mode 100644
-index 000000000..141e23b88
+index 0000000..141e23b
 --- /dev/null
 +++ b/support/test_dvr_segment_view.c
 @@ -0,0 +1,65 @@
@@ -15017,7 +15442,7 @@ index 000000000..141e23b88
 +}
 diff --git a/support/test_dvr_ts_view.c b/support/test_dvr_ts_view.c
 new file mode 100644
-index 000000000..ae1b8cbbe
+index 0000000..ae1b8cb
 --- /dev/null
 +++ b/support/test_dvr_ts_view.c
 @@ -0,0 +1,61 @@
@@ -15084,7 +15509,7 @@ index 000000000..ae1b8cbbe
 +}
 diff --git a/support/test_iptv_cuid_preview.py b/support/test_iptv_cuid_preview.py
 new file mode 100644
-index 000000000..4113aa102
+index 0000000..4113aa1
 --- /dev/null
 +++ b/support/test_iptv_cuid_preview.py
 @@ -0,0 +1,233 @@
@@ -15323,7 +15748,7 @@ index 000000000..4113aa102
 +    main()
 diff --git a/support/test_iptv_cuid_recovery.py b/support/test_iptv_cuid_recovery.py
 new file mode 100644
-index 000000000..fc235baef
+index 0000000..fc235ba
 --- /dev/null
 +++ b/support/test_iptv_cuid_recovery.py
 @@ -0,0 +1,501 @@
@@ -15830,7 +16255,7 @@ index 000000000..fc235baef
 +        options.structural or options.pvr_channels, options.pvr_channels, options.activity_media)
 diff --git a/support/test_iptv_cuid_recovery_fault.c b/support/test_iptv_cuid_recovery_fault.c
 new file mode 100644
-index 000000000..f1cddf208
+index 0000000..f1cddf2
 --- /dev/null
 +++ b/support/test_iptv_cuid_recovery_fault.c
 @@ -0,0 +1,90 @@
@@ -15926,7 +16351,7 @@ index 000000000..f1cddf208
 +}
 diff --git a/support/test_iptv_hls_delivery.py b/support/test_iptv_hls_delivery.py
 new file mode 100644
-index 000000000..f4709ecf2
+index 0000000..f4709ec
 --- /dev/null
 +++ b/support/test_iptv_hls_delivery.py
 @@ -0,0 +1,92 @@
@@ -16024,7 +16449,7 @@ index 000000000..f4709ecf2
 +    main()
 diff --git a/support/test_iptv_pes_header.c b/support/test_iptv_pes_header.c
 new file mode 100644
-index 000000000..d40582462
+index 0000000..d405824
 --- /dev/null
 +++ b/support/test_iptv_pes_header.c
 @@ -0,0 +1,91 @@
@@ -16121,7 +16546,7 @@ index 000000000..d40582462
 +}
 diff --git a/support/test_iptv_pes_queue.c b/support/test_iptv_pes_queue.c
 new file mode 100644
-index 000000000..711cdbf12
+index 0000000..711cdbf
 --- /dev/null
 +++ b/support/test_iptv_pes_queue.c
 @@ -0,0 +1,122 @@
@@ -16249,7 +16674,7 @@ index 000000000..711cdbf12
 +}
 diff --git a/support/test_iptv_program_map.c b/support/test_iptv_program_map.c
 new file mode 100644
-index 000000000..d9a4710b2
+index 0000000..d9a4710
 --- /dev/null
 +++ b/support/test_iptv_program_map.c
 @@ -0,0 +1,139 @@
@@ -16394,7 +16819,7 @@ index 000000000..d9a4710b2
 +}
 diff --git a/support/test_iptv_recovery_media.c b/support/test_iptv_recovery_media.c
 new file mode 100644
-index 000000000..e311c554c
+index 0000000..e311c55
 --- /dev/null
 +++ b/support/test_iptv_recovery_media.c
 @@ -0,0 +1,164 @@
@@ -16564,7 +16989,7 @@ index 000000000..e311c554c
 +}
 diff --git a/support/test_iptv_stream_recovery.c b/support/test_iptv_stream_recovery.c
 new file mode 100644
-index 000000000..68d1d3007
+index 0000000..68d1d30
 --- /dev/null
 +++ b/support/test_iptv_stream_recovery.c
 @@ -0,0 +1,182 @@
@@ -16752,7 +17177,7 @@ index 000000000..68d1d3007
 +}
 diff --git a/support/test_iptv_ts_recovery.c b/support/test_iptv_ts_recovery.c
 new file mode 100644
-index 000000000..1e20eca09
+index 0000000..1e20eca
 --- /dev/null
 +++ b/support/test_iptv_ts_recovery.c
 @@ -0,0 +1,159 @@
@@ -16917,7 +17342,7 @@ index 000000000..1e20eca09
 +}
 diff --git a/support/ts_boundary_audit.py b/support/ts_boundary_audit.py
 new file mode 100644
-index 000000000..827b9da34
+index 0000000..827b9da
 --- /dev/null
 +++ b/support/ts_boundary_audit.py
 @@ -0,0 +1,120 @@
@@ -17043,7 +17468,7 @@ index 000000000..827b9da34
 +    main()
 diff --git a/support/ts_cc_offset_probe.py b/support/ts_cc_offset_probe.py
 new file mode 100644
-index 000000000..19ba25c26
+index 0000000..19ba25c
 --- /dev/null
 +++ b/support/ts_cc_offset_probe.py
 @@ -0,0 +1,53 @@
@@ -17102,7 +17527,7 @@ index 000000000..19ba25c26
 +    main()
 diff --git a/support/ts_discontinuity_probe.py b/support/ts_discontinuity_probe.py
 new file mode 100644
-index 000000000..d7c20b558
+index 0000000..d7c20b5
 --- /dev/null
 +++ b/support/ts_discontinuity_probe.py
 @@ -0,0 +1,62 @@
