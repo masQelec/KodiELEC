@@ -1,0 +1,11 @@
+[Unit]
+Description=masQelec Tvheadend interrupted update recovery
+RequiresMountsFor=/storage
+After=local-fs.target
+Before=kodi.service service.tvheadend43.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/lib/coreelec/cloud-early-boot.py tvheadend
+TimeoutStartSec=180
+RemainAfterExit=yes

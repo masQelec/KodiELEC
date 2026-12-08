@@ -25,3 +25,17 @@ post_install() {
     -s '/addons[not(addon="repository.masQelec")]' -t elem -n addon -v repository.masQelec \
     "${manifest}"
 }
+
+post_makeinstall_target() {
+  local units="${INSTALL}/usr/lib/systemd/system"
+  install -Dm0755 "${PKG_DIR}/boot/cloud-early-boot.py" "${INSTALL}/usr/lib/coreelec/cloud-early-boot.py"
+  install -Dm0644 "${PKG_DIR}/boot/masqelec-tvh-recovery.service" "${units}/masqelec-tvh-recovery.service"
+
+  mkdir -p "${units}"/{kodi,service.tvheadend43,masqelec-tvh-recovery,masqelec-v2-recovery}.service.d
+  printf '%s\n' '[Unit]' 'Wants=masqelec-tvh-recovery.service' 'After=masqelec-tvh-recovery.service' > "${units}/kodi.service.d/55-masqelec-cloud.conf"
+  printf '%s\n' '[Unit]' 'Requires=masqelec-tvh-recovery.service' 'After=masqelec-tvh-recovery.service' '[Service]' 'TimeoutStopSec=60s' > "${units}/service.tvheadend43.service.d/55-masqelec-cloud.conf"
+
+  # Redirect both the factory unit and any recognized legacy unit to the active addon copy.
+  printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=/usr/bin/python3 /usr/lib/coreelec/cloud-early-boot.py tvheadend' > "${units}/masqelec-tvh-recovery.service.d/55-masqelec-cloud.conf"
+  printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=/usr/bin/python3 /usr/lib/coreelec/cloud-early-boot.py rclone' > "${units}/masqelec-v2-recovery.service.d/55-masqelec-cloud.conf"
+}
