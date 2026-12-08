@@ -1,0 +1,18 @@
+--- a/xbmc/addons/AddonRepos.cpp
++++ b/xbmc/addons/AddonRepos.cpp
+@@ -69,6 +69,15 @@
+     return addon->Origin() == officialRepo.m_repoId;
+   };
+ 
++  if (addon->ID() == "service.cloud.masqelec" && addon->Origin() == "repository.masQelec")
++  {
++    return checkAddonPath == CheckAddonPath::CHOICE_NO ||
++           StringUtils::StartsWith(
++               addon->Path(),
++               "https://raw.githubusercontent.com/masQelec/repository.masQelec/"
++               "masqelec_21/addons/1.0/Amlogic/arm/service.cloud.masqelec/");
++  }
++
+   return addon->Origin() == ORIGIN_SYSTEM ||
+          std::any_of(officialRepoInfos.begin(), officialRepoInfos.end(), comparator);
+ }

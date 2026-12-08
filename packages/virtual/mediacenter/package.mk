@@ -32,6 +32,9 @@ if [ "${MEDIACENTER}" = "kodi" ]; then
   fi
 
 # other packages
+  if [ "${PROJECT}" = "Amlogic-ce" ] && [ "${DISTRO}" = "CoreELEC" ]; then
+    PKG_DEPENDS_TARGET+=" masqelec-cloud-system"
+  fi
   PKG_DEPENDS_TARGET+=" xmlstarlet"
 
   if [ "${JOYSTICK_SUPPORT}" = "yes" ]; then
