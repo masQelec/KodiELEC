@@ -1,0 +1,65 @@
+diff --git a/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp b/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp
+index c071fe4..bf0b138 100644
+--- a/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp
++++ b/xbmc/cores/VideoPlayer/DVDDemuxers/DVDDemuxFFmpeg.cpp
+@@ -8,6 +8,7 @@
+ 
+ #include "DVDDemuxFFmpeg.h"
+ #include "DVDDemuxUtils.h"
++#include "DVDInputStreams/InputStreamPVRRecording.h"
+ #include "DVDInputStreams/DVDInputStream.h"
+ #ifdef HAVE_LIBBLURAY
+ #include "DVDInputStreams/DVDInputStreamBluray.h"
+@@ -236,7 +237,8 @@ bool CDVDDemuxFFmpeg::Aborted()
+   if (input && input->Aborted())
+     return true;
+ 
+-  return false;
++  const auto recording = std::dynamic_pointer_cast<CInputStreamPVRRecording>(m_pInput);
++  return recording && recording->Aborted();
+ }
+ 
+ bool CDVDDemuxFFmpeg::Open(const std::shared_ptr<CDVDInputStream>& pInput, bool streaminfo, bool fileinfo)
+diff --git a/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.h b/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.h
+index 2a873c9..a049f74 100644
+--- a/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.h
++++ b/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.h
+@@ -10,12 +10,17 @@
+ 
+ #include "InputStreamPVRBase.h"
+ 
++#include <atomic>
++
+ class CInputStreamPVRRecording : public CInputStreamPVRBase
+ {
+ public:
+   CInputStreamPVRRecording(IVideoPlayer* pPlayer, const CFileItem& fileitem);
+   ~CInputStreamPVRRecording() override;
+ 
++  void Abort() override { m_aborted.store(true); }
++  bool Aborted() const { return m_aborted.load(); }
++
+ protected:
+   bool OpenPVRStream() override;
+   void ClosePVRStream() override;
+@@ -25,4 +30,7 @@ protected:
+   ENextStream NextPVRStream() override;
+   bool CanPausePVRStream() override;
+   bool CanSeekPVRStream() override;
++
++private:
++  std::atomic<bool> m_aborted{false};
+ };
+diff --git a/xbmc/cores/VideoPlayer/VideoPlayer.cpp b/xbmc/cores/VideoPlayer/VideoPlayer.cpp
+index 60acdc9..d2bc44f 100644
+--- a/xbmc/cores/VideoPlayer/VideoPlayer.cpp
++++ b/xbmc/cores/VideoPlayer/VideoPlayer.cpp
+@@ -826,7 +826,7 @@ bool CVideoPlayer::OpenDemuxStream()
+   CLog::Log(LOGINFO, "Creating Demuxer");
+ 
+   int attempts = 10;
+-  while (!m_bStop && attempts-- > 0)
++  while (!m_bStop && !m_bAbortRequest && attempts-- > 0)
+   {
+     m_pDemuxer.reset(CDVDFactoryDemuxer::CreateDemuxer(m_pInputStream));
+     if(!m_pDemuxer && m_pInputStream->IsStreamType(DVDSTREAM_TYPE_PVRMANAGER))

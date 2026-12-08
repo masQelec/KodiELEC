@@ -1,0 +1,337 @@
+diff --git a/pvr.hts/addon.xml.in b/pvr.hts/addon.xml.in
+index 40db685..7b84301 100644
+--- a/pvr.hts/addon.xml.in
++++ b/pvr.hts/addon.xml.in
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <addon
+   id="pvr.hts"
+-  version="21.2.6"
++  version="21.2.6.2"
+   name="Tvheadend HTSP Client"
+   provider-name="Adam Sutton, Sam Stenvall, Lars Op den Kamp, Kai Sommerfeld">
+   <requires>@ADDON_DEPENDS@</requires>
+diff --git a/src/Tvheadend.cpp b/src/Tvheadend.cpp
+index 2d10053..f42869e 100644
+--- a/src/Tvheadend.cpp
++++ b/src/Tvheadend.cpp
+@@ -3027,6 +3027,8 @@ void CTvheadend::DemuxFlush()
+ 
+ void CTvheadend::DemuxAbort()
+ {
++  if (m_conn->AbortRecordingPlayback())
++    return;
+   // If predictive tuning is active, demuxers will be closed/aborted automatically once they are expired.
+   if (m_dmx.size() == 1)
+     m_dmx_active->Abort();
+diff --git a/src/tvheadend/HTSPConnection.cpp b/src/tvheadend/HTSPConnection.cpp
+index 76b7d18..ac7b939 100644
+--- a/src/tvheadend/HTSPConnection.cpp
++++ b/src/tvheadend/HTSPConnection.cpp
+@@ -69,6 +69,8 @@ public:
+ 
+   void Set(htsmsg_t* msg)
+   {
++    if (m_msg)
++      htsmsg_destroy(m_msg);
+     m_msg = msg;
+     m_flag = true;
+     m_cond.notify_all();
+@@ -342,6 +344,11 @@ bool HTSPConnection::ReadMessage()
+       it->second->Set(msg);
+       return true;
+     }
++    if (!htsmsg_get_str(msg, "method"))
++    {
++      htsmsg_destroy(msg);
++      return true;
++    }
+   }
+ 
+   /* Get method */
+@@ -409,12 +416,14 @@ bool HTSPConnection::SendMessage0(const char* method, htsmsg_t* msg)
+ htsmsg_t* HTSPConnection::SendAndWait0(std::unique_lock<std::recursive_mutex>& lock,
+                                        const char* method,
+                                        htsmsg_t* msg,
+-                                       int iResponseTimeout)
++                                       int iResponseTimeout,
++                                       bool recordingRead)
+ {
+   if (iResponseTimeout == -1)
+     iResponseTimeout = m_settings->GetResponseTimeout();
+ 
+   /* Add Sequence number */
++  const uint64_t generation = m_connectionGeneration;
+   uint32_t seq = ++m_seq;
+   htsmsg_add_u32(msg, "seq", seq);
+ 
+@@ -430,8 +439,18 @@ htsmsg_t* HTSPConnection::SendAndWait0(std::unique_lock<std::recursive_mutex>& l
+   }
+ 
+   /* Wait for response */
++  if (recordingRead)
++    m_recordingResponse = &resp;
+   msg = resp.Get(lock, iResponseTimeout);
++  if (recordingRead)
++    m_recordingResponse = nullptr;
+   m_messages.erase(seq);
++  if (generation != m_connectionGeneration || (recordingRead && m_recordingAborted))
++  {
++    if (msg)
++      htsmsg_destroy(msg);
++    return nullptr;
++  }
+   if (!msg)
+   {
+     Logger::Log(LogLevel::LEVEL_ERROR, "Command %s failed: No response received", method);
+@@ -481,6 +500,94 @@ htsmsg_t* HTSPConnection::SendAndWait(std::unique_lock<std::recursive_mutex>& lo
+   return SendAndWait0(lock, method, msg, iResponseTimeout);
+ }
+ 
++void HTSPConnection::BeginRecordingPlayback()
++{
++  std::lock_guard<std::recursive_mutex> lock(m_mutex);
++  m_recordingPlayback = true;
++  m_recordingFileGeneration = 0;
++  m_recordingAborted = false;
++}
++
++htsmsg_t* HTSPConnection::OpenRecording(htsmsg_t* request, bool reconnecting)
++{
++  std::unique_lock<std::recursive_mutex> lock(m_mutex);
++  if (!m_recordingPlayback || (!reconnecting && !WaitForConnection(lock)) || m_recordingAborted)
++  {
++    htsmsg_destroy(request);
++    return nullptr;
++  }
++
++  htsmsg_t* reply = SendAndWait0(lock, "fileOpen", request);
++  if (reply)
++    m_recordingFileGeneration = m_connectionGeneration;
++  return reply;
++}
++
++bool HTSPConnection::AbortRecordingPlayback()
++{
++  std::lock_guard<std::recursive_mutex> lock(m_mutex);
++  if (!m_recordingPlayback)
++    return false;
++  m_recordingAborted = true;
++  if (m_recordingResponse)
++    m_recordingResponse->Set(nullptr);
++  m_regCond.notify_all();
++  return true;
++}
++
++bool HTSPConnection::RecordingAborted()
++{
++  std::lock_guard<std::recursive_mutex> lock(m_mutex);
++  return m_recordingAborted;
++}
++
++bool HTSPConnection::WaitRecordingData()
++{
++  std::unique_lock<std::recursive_mutex> lock(m_mutex);
++  return !m_regCond.wait_for(lock, std::chrono::milliseconds(10),
++                             [this] { return m_recordingAborted; });
++}
++
++htsmsg_t* HTSPConnection::ReadRecording(htsmsg_t* request)
++{
++  std::unique_lock<std::recursive_mutex> lock(m_mutex);
++  if (!m_ready && !m_recordingAborted)
++    m_regCond.wait_for(lock, std::chrono::milliseconds(m_settings->GetConnectTimeout()),
++                       [this] { return m_ready || m_recordingAborted; });
++  if (!m_ready || m_recordingAborted)
++  {
++    htsmsg_destroy(request);
++    return nullptr;
++  }
++  return SendAndWait0(lock, "fileRead", request, -1, true);
++}
++
++void HTSPConnection::EndRecordingPlayback(htsmsg_t* closeRequest)
++{
++  std::unique_lock<std::recursive_mutex> lock(m_mutex);
++  m_recordingPlayback = false;
++  if (!closeRequest)
++    return;
++  if (m_recordingAborted)
++  {
++    if (m_ready && m_recordingFileGeneration == m_connectionGeneration)
++    {
++      htsmsg_add_u32(closeRequest, "seq", ++m_seq);
++      SendMessage0("fileClose", closeRequest);
++    }
++    else
++      htsmsg_destroy(closeRequest);
++    return;
++  }
++  if (!WaitForConnection(lock) || m_recordingFileGeneration != m_connectionGeneration)
++  {
++    htsmsg_destroy(closeRequest);
++    return;
++  }
++  if (auto* reply = SendAndWait0(lock, "fileClose", closeRequest))
++    htsmsg_destroy(reply);
++}
++
+ bool HTSPConnection::SendHello(std::unique_lock<std::recursive_mutex>& lock)
+ {
+   /* Build message */
+@@ -670,7 +777,7 @@ void HTSPConnection::Process()
+       m_connListener.Disconnected();
+       m_socket = new TCPSocket(host, port);
+       m_ready = false;
+-      m_seq = 0;
++      ++m_connectionGeneration;
+       if (m_challenge)
+       {
+         free(m_challenge);
+diff --git a/src/tvheadend/HTSPConnection.h b/src/tvheadend/HTSPConnection.h
+index 8f82a71..6c57553 100644
+--- a/src/tvheadend/HTSPConnection.h
++++ b/src/tvheadend/HTSPConnection.h
+@@ -56,12 +56,21 @@ public:
+   htsmsg_t* SendAndWait0(std::unique_lock<std::recursive_mutex>& lock,
+                          const char* method,
+                          htsmsg_t* m,
+-                         int iResponseTimeout = -1);
++                         int iResponseTimeout = -1,
++                         bool recordingRead = false);
+   htsmsg_t* SendAndWait(std::unique_lock<std::recursive_mutex>& lock,
+                         const char* method,
+                         htsmsg_t* m,
+                         int iResponseTimeout = -1);
+ 
++  void BeginRecordingPlayback();
++  htsmsg_t* OpenRecording(htsmsg_t* request, bool reconnecting);
++  bool AbortRecordingPlayback();
++  void EndRecordingPlayback(htsmsg_t* closeRequest);
++  htsmsg_t* ReadRecording(htsmsg_t* request);
++  bool WaitRecordingData();
++  bool RecordingAborted();
++
+   int GetProtocol() const;
+ 
+   std::string GetWebURL(const char* fmt, ...) const;
+@@ -126,6 +135,11 @@ private:
+   int m_challengeLen;
+ 
+   HTSPResponseList m_messages;
++  HTSPResponse* m_recordingResponse = nullptr;
++  uint64_t m_connectionGeneration = 0;
++  uint64_t m_recordingFileGeneration = 0;
++  bool m_recordingPlayback = false;
++  bool m_recordingAborted = false;
+   std::vector<std::string> m_capabilities;
+ 
+   bool m_suspended;
+diff --git a/src/tvheadend/HTSPVFS.cpp b/src/tvheadend/HTSPVFS.cpp
+index 1292fe3..d80210b 100644
+--- a/src/tvheadend/HTSPVFS.cpp
++++ b/src/tvheadend/HTSPVFS.cpp
+@@ -50,7 +50,7 @@ HTSPVFS::~HTSPVFS()
+ void HTSPVFS::RebuildState()
+ {
+   /* Re-open */
+-  if (m_fileId != 0)
++  if (m_fileId != 0 && !m_conn.RecordingAborted())
+   {
+     Logger::Log(LogLevel::LEVEL_DEBUG, "vfs re-open file");
+     if (!SendFileOpen(true) || !SendFileSeek(m_offset, SEEK_SET, true))
+@@ -75,8 +75,10 @@ bool HTSPVFS::Open(const kodi::addon::PVRRecording& rec)
+   m_fileStart = rec.GetRecordingTime();
+ 
+   /* Send open */
++  m_conn.BeginRecordingPlayback();
+   if (!SendFileOpen())
+   {
++    m_conn.EndRecordingPlayback(nullptr);
+     Logger::Log(LogLevel::LEVEL_ERROR, "vfs failed to open file");
+     return false;
+   }
+@@ -89,6 +91,8 @@ void HTSPVFS::Close()
+ {
+   if (m_fileId != 0)
+     SendFileClose();
++  else
++    m_conn.EndRecordingPlayback(nullptr);
+ 
+   m_offset = 0;
+   m_fileId = 0;
+@@ -118,8 +122,8 @@ int64_t HTSPVFS::Read(unsigned char* buf, unsigned int len, bool inprogress)
+       m_offset += read;
+       return read;
+     }
+-    else if (i < tries)
+-      std::this_thread::sleep_for(std::chrono::milliseconds(10));
++    if (read < 0 || (i < tries && !m_conn.WaitRecordingData()))
++      return -1;
+   }
+   Logger::Log(LogLevel::LEVEL_DEBUG, "vfs read failed after %d attempts", tries);
+   return read;
+@@ -231,15 +235,7 @@ bool HTSPVFS::SendFileOpen(bool force)
+ 
+   Logger::Log(LogLevel::LEVEL_DEBUG, "vfs open file=%s", m_path.c_str());
+ 
+-  /* Send */
+-  {
+-    std::unique_lock<std::recursive_mutex> lock(m_conn.Mutex());
+-
+-    if (force)
+-      m = m_conn.SendAndWait0(lock, "fileOpen", m);
+-    else
+-      m = m_conn.SendAndWait(lock, "fileOpen", m);
+-  }
++  m = m_conn.OpenRecording(m, force);
+ 
+   if (!m)
+     return false;
+@@ -271,14 +267,7 @@ void HTSPVFS::SendFileClose()
+ 
+   Logger::Log(LogLevel::LEVEL_DEBUG, "vfs close id=%d", m_fileId);
+ 
+-  /* Send */
+-  {
+-    std::unique_lock<std::recursive_mutex> lock(m_conn.Mutex());
+-    m = m_conn.SendAndWait(lock, "fileClose", m);
+-  }
+-
+-  if (m)
+-    htsmsg_destroy(m);
++  m_conn.EndRecordingPlayback(m);
+ }
+ 
+ long long HTSPVFS::SendFileSeek(int64_t pos, int whence, bool force)
+@@ -342,26 +331,18 @@ int64_t HTSPVFS::SendFileRead(unsigned char* buf, unsigned int len)
+ 
+   Logger::Log(LogLevel::LEVEL_TRACE, "vfs read id=%d size=%d", m_fileId, len);
+ 
+-  /* Send */
+-  {
+-    std::unique_lock<std::recursive_mutex> lock(m_conn.Mutex());
+-    m = m_conn.SendAndWait(lock, "fileRead", m);
+-  }
+-
++  m = m_conn.ReadRecording(m);
+   if (!m)
+-  {
+-    Logger::Log(LogLevel::LEVEL_ERROR, "vfs fileRead failed");
+     return -1;
+-  }
+ 
+   /* Get Data */
+   const void* buffer = nullptr;
+   size_t read = 0;
+-  if (htsmsg_get_bin(m, "data", &buffer, &read))
++  if (htsmsg_get_bin(m, "data", &buffer, &read) || read > len)
+   {
+-    Logger::Log(LogLevel::LEVEL_ERROR, "malformed fileRead response: 'data' missing");
++    Logger::Log(LogLevel::LEVEL_ERROR, "malformed fileRead response");
++    htsmsg_destroy(m);
+     return -1;
+-    /* Store */
+   }
+   else
+   {

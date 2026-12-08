@@ -1,0 +1,40 @@
+diff --git a/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.cpp b/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.cpp
+index 6c41ffb..93b96a5 100644
+--- a/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.cpp
++++ b/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.cpp
+@@ -9,6 +9,7 @@
+ #include "InputStreamPVRRecording.h"
+ 
+ #include "ServiceBroker.h"
++#include "addons/AddonVersion.h"
+ #include "pvr/PVRManager.h"
+ #include "pvr/addons/PVRClient.h"
+ #include "pvr/recordings/PVRRecordings.h"
+@@ -26,6 +27,14 @@ CInputStreamPVRRecording::~CInputStreamPVRRecording()
+   Close();
+ }
+ 
++void CInputStreamPVRRecording::Abort()
++{
++  m_aborted.store(true);
++  if (m_client && m_client->ID() == "pvr.hts" &&
++      m_client->Version() == ADDON::CAddonVersion("21.2.6.2"))
++    m_client->DemuxAbort();
++}
++
+ bool CInputStreamPVRRecording::OpenPVRStream()
+ {
+   std::shared_ptr<CPVRRecording> recording = m_item.GetPVRRecordingInfoTag();
+diff --git a/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.h b/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.h
+index a049f74..b672750 100644
+--- a/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.h
++++ b/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamPVRRecording.h
+@@ -18,7 +18,7 @@ public:
+   CInputStreamPVRRecording(IVideoPlayer* pPlayer, const CFileItem& fileitem);
+   ~CInputStreamPVRRecording() override;
+ 
+-  void Abort() override { m_aborted.store(true); }
++  void Abort() override;
+   bool Aborted() const { return m_aborted.load(); }
+ 
+ protected:
