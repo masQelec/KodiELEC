@@ -16,6 +16,7 @@ makeinstall_target() {
   mkdir -p "${addons}"
   unzip -q "${archive}" -d "${addons}"
   cp -a "${PKG_DIR}/sources/repository.masQelec" "${addons}/"
+  chmod -R a+rX "${addons}/service.cloud.masqelec" "${addons}/repository.masQelec"
 }
 
 post_install() {
