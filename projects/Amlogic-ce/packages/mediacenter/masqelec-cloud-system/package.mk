@@ -23,6 +23,7 @@ post_install() {
   xmlstarlet ed -L \
     -s '/addons[not(addon="service.cloud.masqelec")]' -t elem -n addon -v service.cloud.masqelec \
     -s '/addons[not(addon="repository.masQelec")]' -t elem -n addon -v repository.masQelec \
+    -i '/addons/addon[text()="repository.masQelec" and not(@optional)]' -t attr -n optional -v true \
     "${manifest}"
 }
 
