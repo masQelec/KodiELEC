@@ -306,7 +306,7 @@ index 7b37748..c3bcfae 100644
  int channel_tag_access(channel_tag_t *ct, struct access *a, int disabled);
  
 diff --git a/src/dvr/dvr.h b/src/dvr/dvr.h
-index 67ca44f..3e5d77e 100644
+index 67ca44f..1af8123 100644
 --- a/src/dvr/dvr.h
 +++ b/src/dvr/dvr.h
 @@ -293,6 +293,9 @@ typedef struct dvr_entry {
@@ -319,7 +319,7 @@ index 67ca44f..3e5d77e 100644
    /**
     * Last error, see SM_CODE_ defines
     */
-@@ -548,6 +551,13 @@ static inline int dvr_entry_is_completed_ok(dvr_entry_t *de)
+@@ -548,6 +551,25 @@ static inline int dvr_entry_is_completed_ok(dvr_entry_t *de)
             de->de_last_error == SM_CODE_FORCE_OK ||
             de->de_last_error == SM_CODE_PREVIOUSLY_RECORDED; }
  
@@ -330,10 +330,22 @@ index 67ca44f..3e5d77e 100644
 +    (de->de_sched_state == DVR_RECORDING || de->de_last_error || de->de_input_gaps);
 +}
 +
++/* Only a growing or explicitly interrupted segment may have a short packet
++ * at EOF. The playback view leaves the physical file untouched. */
++static inline int64_t
++dvr_recording_ts_size(htsmsg_t *file, int64_t size)
++{
++  if (size % 188 &&
++      (htsmsg_get_u32_or_default(file, "g3bd_file_open", 0) ||
++       htsmsg_get_u32_or_default(file, "segment_interrupted", 0)))
++    size -= size % 188;
++  return size;
++}
++
  char *dvr_entry_get_retention_string ( dvr_entry_t *de );
  
  char *dvr_entry_get_removal_string ( dvr_entry_t *de );
-@@ -646,9 +656,11 @@ static inline dvr_entry_t *dvr_entry_find_by_uuid(const char *uuid)
+@@ -646,9 +668,11 @@ static inline dvr_entry_t *dvr_entry_find_by_uuid(const char *uuid)
  dvr_entry_t *dvr_entry_find_by_event_fuzzy(epg_broadcast_t *e);
  
  const char *dvr_get_filename(dvr_entry_t *de);
@@ -345,7 +357,7 @@ index 67ca44f..3e5d77e 100644
  int dvr_get_files_details(dvr_entry_t *de, time_t *files_start, time_t *files_stop, int *files_count);
  
  int64_t dvr_entry_claenup(dvr_entry_t *de, int64_t requiredBytes);
-@@ -697,6 +709,7 @@ void dvr_vfs_refresh_entry(dvr_entry_t *de);
+@@ -697,6 +721,7 @@ void dvr_vfs_refresh_entry(dvr_entry_t *de);
  void dvr_vfs_remove_entry(dvr_entry_t *de);
  int64_t dvr_vfs_update_filename(const char *filename, htsmsg_t *fdata);
  int dvr_vfs_rec_start_check(dvr_config_t *cfg);
@@ -409,7 +421,7 @@ index ea55a25..dfa5b9d 100644
    path = alloca(strlen(s) + 5);
  
 diff --git a/src/dvr/dvr_db.c b/src/dvr/dvr_db.c
-index 8262c52..1c94f96 100644
+index 8262c52..a263339 100644
 --- a/src/dvr/dvr_db.c
 +++ b/src/dvr/dvr_db.c
 @@ -32,6 +32,11 @@
@@ -847,7 +859,7 @@ index 8262c52..1c94f96 100644
    int64_t s64;
  
    idnode_save(&de->de_id, m);
-@@ -3363,6 +3626,16 @@ dvr_entry_class_save(idnode_t *self, char *filename, size_t fsize)
+@@ -3363,6 +3626,18 @@ dvr_entry_class_save(idnode_t *self, char *filename, size_t fsize)
          if (filename2) {
            c = htsmsg_create_map();
            htsmsg_add_str(c, "filename", filename2);
@@ -858,13 +870,15 @@ index 8262c52..1c94f96 100644
 +            htsmsg_add_str(c, "g3bd_usb_volume_id", usb_token);
 +          if (htsmsg_get_u32_or_default(e, "g3bd_file_open", 0) == 1)
 +            htsmsg_add_u32(c, "g3bd_file_open", 1);
++          if (htsmsg_get_u32_or_default(e, "segment_interrupted", 0) == 1)
++            htsmsg_add_u32(c, "segment_interrupted", 1);
 +          if (htsmsg_get_u32_or_default(e, "segment_continuous",
 +              htsmsg_get_u32_or_default(e, "r21_continuous", 0)) == 1)
 +            htsmsg_add_u32(c, "segment_continuous", 1);
            if (info)
              htsmsg_add_msg(c, "info", htsmsg_copy(info));
            if (!htsmsg_get_s64(e, "start", &s64))
-@@ -4182,7 +4455,7 @@ dvr_entry_class_filesize_get(void *o)
+@@ -4182,7 +4457,7 @@ dvr_entry_class_filesize_get(void *o)
    dvr_entry_t *de = (dvr_entry_t *)o;
    if (de->de_sched_state == DVR_COMPLETED ||
        de->de_sched_state == DVR_RECORDING) {
@@ -873,7 +887,7 @@ index 8262c52..1c94f96 100644
      if (size < 0)
        size = 0;
    } else
-@@ -4854,6 +5127,14 @@ const idclass_t dvr_entry_class = {
+@@ -4854,6 +5129,14 @@ const idclass_t dvr_entry_class = {
        .off      = offsetof(dvr_entry_t, de_errors),
        .opts     = PO_RDONLY | PO_ADVANCED,
      },
@@ -888,7 +902,7 @@ index 8262c52..1c94f96 100644
      {
        .type     = PT_U32,
        .id       = "data_errors",
-@@ -5229,6 +5510,8 @@ dvr_get_filesize(dvr_entry_t *de, int flags)
+@@ -5229,6 +5512,8 @@ dvr_get_filesize(dvr_entry_t *de, int flags)
        else
          size = htsmsg_get_s64_or_default(m, "size", -1);
        if (filename && size >= 0) {
@@ -897,7 +911,7 @@ index 8262c52..1c94f96 100644
          res = (flags & DVR_FILESIZE_TOTAL) ? (res + size) : size;
          first = 0;
        }
-@@ -5299,7 +5582,7 @@ dvr_entry_delete(dvr_entry_t *de)
+@@ -5299,7 +5584,7 @@ dvr_entry_delete(dvr_entry_t *de)
    const char *filename;
    char *str1, *str2;
    char tbuf[64], ubuf[UUID_HEX_SIZE], *rdir, *cmd;
@@ -906,7 +920,7 @@ index 8262c52..1c94f96 100644
  
    t = dvr_entry_get_start_time(de, 1);
    localtime_r(&t, &tm);
-@@ -5330,10 +5613,31 @@ dvr_entry_delete(dvr_entry_t *de)
+@@ -5330,10 +5615,31 @@ dvr_entry_delete(dvr_entry_t *de)
        if (m == NULL) continue;
        filename = htsmsg_get_str(m, "filename");
        if (filename == NULL) continue;
@@ -941,7 +955,7 @@ index 8262c52..1c94f96 100644
  
        cmd = de->de_config->dvr_postremove;
        if (cmd && cmd[0])
-@@ -5341,6 +5645,11 @@ dvr_entry_delete(dvr_entry_t *de)
+@@ -5341,6 +5647,11 @@ dvr_entry_delete(dvr_entry_t *de)
        htsmsg_delete_field(m, "filename");
        ret = 1;
      }
@@ -953,7 +967,7 @@ index 8262c52..1c94f96 100644
      de->de_file_removed = 1;
    }
  
-@@ -5411,6 +5720,11 @@ dvr_entry_cancel(dvr_entry_t *de, int rerecord)
+@@ -5411,6 +5722,11 @@ dvr_entry_cancel(dvr_entry_t *de, int rerecord)
      return de;
    case DVR_SCHEDULED:
    case DVR_NOSTATE:
@@ -965,7 +979,7 @@ index 8262c52..1c94f96 100644
      dvr_entry_destroy(de, 1);
      de = NULL;
      break;
-@@ -5478,12 +5792,18 @@ dvr_entry_cancel_delete_remove(dvr_entry_t *de, int rerecord, int _delete)
+@@ -5478,12 +5794,18 @@ dvr_entry_cancel_delete_remove(dvr_entry_t *de, int rerecord, int _delete)
    dvr_autorec_entry_t *dae = de->de_autorec;
    int save;
  
@@ -984,7 +998,7 @@ index 8262c52..1c94f96 100644
      if (_delete || dvr_entry_delete_retention_expired(de)) /* In case retention was postponed (retention < removal) */
        dvr_entry_destroy(de, 1);                            /* Delete database */
      else if (save) {
-@@ -5558,6 +5878,12 @@ dvr_entry_file_moved(const char *src, const char *dst)
+@@ -5558,6 +5880,12 @@ dvr_entry_file_moved(const char *src, const char *dst)
        if ((m = htsmsg_field_get_map(f)) != NULL) {
          filename = htsmsg_get_str(m, "filename");
          if (filename && strcmp(filename, src) == 0) {
@@ -997,7 +1011,7 @@ index 8262c52..1c94f96 100644
            htsmsg_set_str(m, "filename", dst);
            dvr_vfs_refresh_entry(de);
            r = 0;
-@@ -5574,6 +5900,35 @@ dvr_entry_file_moved(const char *src, const char *dst)
+@@ -5574,6 +5902,36 @@ dvr_entry_file_moved(const char *src, const char *dst)
  /**
   *
   */
@@ -1018,6 +1032,7 @@ index 8262c52..1c94f96 100644
 +    if (!m || htsmsg_get_u32_or_default(m, "g3bd_file_open", 0) != 1)
 +      continue;
 +    htsmsg_delete_field(m, "g3bd_file_open");
++    htsmsg_set_u32(m, "segment_interrupted", 1);
 +    interrupted = 1;
 +  }
 +  if (interrupted) {
@@ -1033,7 +1048,7 @@ index 8262c52..1c94f96 100644
  void
  dvr_entry_init(void)
  {
-@@ -5616,7 +5971,13 @@ dvr_entry_init(void)
+@@ -5616,7 +5974,13 @@ dvr_entry_init(void)
    htsmsg_destroy(rere);
    /* update the entry timers, call rerecord */
    for (de1 = LIST_FIRST(&dvrentries); de1; de1 = de2) {
@@ -1144,7 +1159,7 @@ index 77ae87c..5a57bd1 100644
  
          /* Simple case of names match */
 diff --git a/src/dvr/dvr_rec.c b/src/dvr/dvr_rec.c
-index 9597fc0..bb8e2bf 100644
+index 9597fc0..fdf872a 100644
 --- a/src/dvr/dvr_rec.c
 +++ b/src/dvr/dvr_rec.c
 @@ -18,12 +18,17 @@
@@ -1347,7 +1362,7 @@ index 9597fc0..bb8e2bf 100644
  
    return 0;
  }
-@@ -1356,6 +1450,135 @@ dvr_rec_set_state(dvr_entry_t *de, dvr_rs_state_t newstate, int error)
+@@ -1356,6 +1450,153 @@ dvr_rec_set_state(dvr_entry_t *de, dvr_rs_state_t newstate, int error)
    dvr_entry_set_state(de, de->de_sched_state, newstate, error);
  }
  
@@ -1373,24 +1388,39 @@ index 9597fc0..bb8e2bf 100644
 +  size_t mlen;
 +  dvr_config_t *cfg = de->de_config;
 +
-+  detection = dvr_usb_storage_detect_identity(
-+        mountpoint, sizeof(mountpoint),
-+        &expected_mount_id);
-+  if (detection <= 0) {
-+    if (detection < 0)
-+      tvhwarn(LS_DVR, "G3BD USB: detection failed; use configured storage");
-+    return 0;
++  htsmsg_field_t *last = htsmsg_field_last(de->de_files);
++  htsmsg_t *previous = last ? htsmsg_field_get_map(last) : NULL;
++  const char *prior_path = previous ? htsmsg_get_str(previous, "filename") : NULL;
++  const char *prior_token = previous ? htsmsg_get_str(previous, "g3bd_usb_volume_id") : NULL;
++
++  if (prior_token || (prior_path && !strncmp(prior_path, "/var/media/", 11))) {
++    const char *end = prior_path && !strncmp(prior_path, "/var/media/", 11)
++      ? strchr(prior_path + 11, '/') : NULL;
++    if (!prior_token || !end || (size_t)(end - prior_path) >= sizeof(mountpoint))
++      return -EAGAIN;
++    memcpy(mountpoint, prior_path, end - prior_path);
++    mountpoint[end - prior_path] = 0;
++    if (dvr_usb_storage_check_mount_identity(mountpoint, &expected_mount_id) != 1)
++      return -EAGAIN;
++  } else {
++    detection = dvr_usb_storage_detect_identity(mountpoint, sizeof(mountpoint),
++                                                &expected_mount_id);
++    if (detection <= 0) {
++      if (detection < 0)
++        tvhwarn(LS_DVR, "G3BD USB: detection failed; use configured storage");
++      return 0;
++    }
 +  }
 +
 +  if (!dvr_vfs_rec_start_check_path(cfg, mountpoint)) {
 +    tvhwarn(LS_DVR, "G3BD USB: space check failed at %s", mountpoint);
-+    return 0;
++    return prior_token ? -EAGAIN : 0;
 +  }
 +
 +  rootfd = dvr_usb_secure_open_root(mountpoint);
 +  if (rootfd < 0) {
 +    tvherror(LS_DVR, "G3BD USB: mount changed before secure open: %s", mountpoint);
-+    return -1;
++    return prior_token ? -EAGAIN : -1;
 +  }
 +
 +  if (!(dvr_usb_storage_check_mount_identity(
@@ -1400,11 +1430,14 @@ index 9597fc0..bb8e2bf 100644
 +        dvr_usb_secure_root_is_current(rootfd, mountpoint))) {
 +    tvherror(LS_DVR, "G3BD USB: selected mount is no longer current");
 +    close(rootfd);
-+    return -1;
++    return prior_token ? -EAGAIN : -1;
 +  }
 +
 +  /* Marker is created on the USB only after verifying the mounted root. */
-+  if (dvr_usb_secure_volume_token(rootfd, volume_token) != 0 ||
++  if ((prior_token
++       ? dvr_usb_secure_volume_token_read(rootfd, volume_token) ||
++         strcmp(prior_token, volume_token)
++       : dvr_usb_secure_volume_token(rootfd, volume_token)) ||
 +      !(dvr_usb_storage_check_mount_identity(
 +          mountpoint, &current_mount_id) == 1 &&
 +        current_mount_id == expected_mount_id &&
@@ -1412,7 +1445,7 @@ index 9597fc0..bb8e2bf 100644
 +        dvr_usb_secure_root_is_current(rootfd, mountpoint))) {
 +    tvherror(LS_DVR, "G3BD USB: unable to verify persistent volume token");
 +    close(rootfd);
-+    return -1;
++    return prior_token ? -EAGAIN : -1;
 +  }
 +
 +  mlen = strlen(mountpoint);
@@ -1420,13 +1453,13 @@ index 9597fc0..bb8e2bf 100644
 +    if (pvr_generate_filename(de, ss, mountpoint, 0, filename, size)) {
 +      tvherror(LS_DVR, "G3BD USB: filename generation failed");
 +      close(rootfd);
-+      return -1;
++      return prior_token ? -EAGAIN : -1;
 +    }
 +    if (strncmp(filename, mountpoint, mlen) || filename[mlen] != '/' ||
 +        filename[mlen + 1] == '\0') {
 +      tvherror(LS_DVR, "G3BD USB: generated path outside mount");
 +      close(rootfd);
-+      return -1;
++      return prior_token ? -EAGAIN : -1;
 +    }
 +    relative = filename + mlen + 1;
 +    fd = dvr_usb_secure_open_at(rootfd, relative,
@@ -1464,26 +1497,26 @@ index 9597fc0..bb8e2bf 100644
 +      close(rootfd);
 +      errno = err;
 +      tvherror(LS_DVR, "G3BD USB: opened file not adopted by muxer");
-+      return -1;
++      return prior_token ? -EAGAIN : -1;
 +    }
 +    if (errno != EEXIST) {
 +      err = errno;
 +      close(rootfd);
 +      errno = err;
 +      tvherror(LS_DVR, "G3BD USB: secure open failed: %s", strerror(err));
-+      return -1;
++      return prior_token ? -EAGAIN : -1;
 +    }
 +    /* The name now exists; generate a different candidate next time. */
 +  }
 +  close(rootfd);
 +  tvherror(LS_DVR, "G3BD USB: exhausted unique recording names");
-+  return -1;
++  return prior_token ? -EAGAIN : -1;
 +}
 +
  /**
   *
   */
-@@ -1373,6 +1596,9 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
+@@ -1373,6 +1614,9 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
    muxer_t *muxer;
    struct stat st;
    int i;
@@ -1493,7 +1526,7 @@ index 9597fc0..bb8e2bf 100644
  
    if (!cfg) {
      dvr_rec_fatal_error(de, "Unable to determine config profile");
-@@ -1384,16 +1610,6 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
+@@ -1384,16 +1628,6 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
      return -1;
    }
  
@@ -1510,7 +1543,7 @@ index 9597fc0..bb8e2bf 100644
    if (!(muxer = prch->prch_muxer)) {
      if (profile_chain_reopen(prch, &cfg->dvr_muxcnf, NULL, 0)) {
        dvr_rec_fatal_error(de, "Unable to reopen muxer");
-@@ -1407,16 +1623,47 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
+@@ -1407,16 +1641,54 @@ dvr_rec_start(dvr_entry_t *de, const streaming_start_t *ss)
      return -1;
    }
  
@@ -1521,6 +1554,8 @@ index 9597fc0..bb8e2bf 100644
 +                                    generated_filename,
 +                                    sizeof(generated_filename),
 +                                    usb_volume_token);
++  if (i == -EAGAIN)
++    return i;
 +  if (i < 0) {
 +    dvr_rec_fatal_error(de, "Unable to open experimental USB recording");
      return -1;
@@ -1560,10 +1595,15 @@ index 9597fc0..bb8e2bf 100644
 +    if (file_map)
 +      htsmsg_add_str(file_map, "g3bd_usb_volume_id", usb_volume_token);
 +  }
++  /* The first payload must never precede its durable file mapping. */
++  if (idnode_save_dvr_now(&de->de_id)) {
++    dvr_rec_fatal_error(de, "Unable to persist recording file mapping");
++    return -1;
++  }
    dvr_vfs_refresh_entry(de);
  
    ss_copy = streaming_start_copy(ss);
-@@ -1629,6 +1876,131 @@ dvr_thread_mpegts_stats(dvr_entry_t *de, void *sm_data)
+@@ -1629,6 +1901,131 @@ dvr_thread_mpegts_stats(dvr_entry_t *de, void *sm_data)
  /**
   *
   */
@@ -1695,7 +1735,23 @@ index 9597fc0..bb8e2bf 100644
  static int
  dvr_thread_rec_start(dvr_entry_t **_de, streaming_start_t *ss,
                       int *run, int *started, int64_t *dts_offset,
-@@ -1674,6 +2046,15 @@ dvr_thread_rec_start(dvr_entry_t **_de, streaming_start_t *ss,
+@@ -1663,8 +2060,14 @@ dvr_thread_rec_start(dvr_entry_t **_de, streaming_start_t *ss,
+   if (!*started) {
+     if (!dvr_thread_global_lock(de, run))
+       return 0;
+-    dvr_rec_set_state(de, DVR_RS_WAIT_PROGRAM_START, 0);
+     int code = dvr_rec_start(de, ss);
++    if (code == -EAGAIN) {
++      dvr_rec_set_state(de, DVR_RS_ERROR, SM_CODE_INVALID_TARGET);
++      dvr_thread_global_unlock(de);
++      return -EAGAIN;
++    }
++    if (code == 0)
++      dvr_rec_set_state(de, DVR_RS_WAIT_PROGRAM_START, 0);
+     /* Persist entry so we save the filename details to avoid orphan
+      * files if we crash before the programme completes recording.
+      */
+@@ -1674,6 +2077,15 @@ dvr_thread_rec_start(dvr_entry_t **_de, streaming_start_t *ss,
      if(code == 0) {
        ret = 1;
        *started = 1;
@@ -1711,7 +1767,7 @@ index 9597fc0..bb8e2bf 100644
      } else {
        /* dvr_stop_recording() would join this very thread */
        dvr_stop_recording_deferred(de, code == SM_CODE_NO_SPACE ? SM_CODE_NO_SPACE : SM_CODE_INVALID_TARGET);
-@@ -1725,6 +2106,79 @@ get_dts_ref(th_pkt_t *pkt, streaming_start_t *ss)
+@@ -1725,6 +2137,79 @@ get_dts_ref(th_pkt_t *pkt, streaming_start_t *ss)
  /**
   *
   */
@@ -1791,17 +1847,23 @@ index 9597fc0..bb8e2bf 100644
  static void *
  dvr_thread(void *aux)
  {
-@@ -1740,6 +2194,8 @@ dvr_thread(void *aux)
+@@ -1740,6 +2225,9 @@ dvr_thread(void *aux)
    int commercial = COMMERCIAL_UNKNOWN;
    int running_disabled;
    int64_t packets = 0, dts_offset = PTS_UNSET;
 +  dvr_input_gap_t input_gap = { 0 };
 +  int initial_gap_checked = 0;
++  int64_t storage_retry = 0;
    time_t now, real_start, start_time = 0, running_start = 0, running_stop = 0;
    char *postproc;
    char ubuf[UUID_HEX_SIZE];
-@@ -1818,6 +2274,9 @@ dvr_thread(void *aux)
-       dvr_rec_set_state(de, rs, 0);
+@@ -1815,9 +2303,13 @@ dvr_thread(void *aux)
+         rs = DVR_RS_EPG_WAIT;
+       else if (pkt->pkt_commercial == COMMERCIAL_YES || epg_running == 2)
+         rs = DVR_RS_COMMERCIAL;
+-      dvr_rec_set_state(de, rs, 0);
++      if (!storage_retry)
++        dvr_rec_set_state(de, rs, 0);
  
        if ((rs == DVR_RS_COMMERCIAL && comm_skip) || !epg_running) {
 +        if (gclk() >= real_start)
@@ -1810,7 +1872,32 @@ index 9597fc0..bb8e2bf 100644
          if (ss && packets && running_start == 0) {
            dvr_streaming_restart(de, &run);
            packets = 0;
-@@ -1876,6 +2335,8 @@ dvr_thread(void *aux)
+@@ -1840,7 +2332,15 @@ dvr_thread(void *aux)
+         break;
+ 
+       if (muxing == 0) {
+-        if (!dvr_thread_rec_start(&de, ss, &run, &started, &dts_offset, postproc))
++        if (storage_retry && mclk() < storage_retry)
++          break;
++        int ready = dvr_thread_rec_start(&de, ss, &run, &started, &dts_offset, postproc);
++        if (ready == -EAGAIN) {
++          storage_retry = mclk() + sec2mono(1);
++          streaming_queue_clear(&backlog);
++          break;
++        }
++        if (!ready)
+         {
+           tvherror(LS_DVR, "Recording thread failed to start. (SMT_PACKET)");
+           run = 0;
+@@ -1849,6 +2349,7 @@ dvr_thread(void *aux)
+         tvhtrace(LS_DVR, "%s - muxing activated", idnode_uuid_as_str(&de->de_id, ubuf));
+       }
+ 
++      storage_retry = 0;
+       muxing = 1;
+       while ((sm2 = TAILQ_FIRST(&backlog)) != NULL) {
+         TAILQ_REMOVE(&backlog, sm2, sm_link);
+@@ -1876,6 +2377,8 @@ dvr_thread(void *aux)
          pkt3->pkt_dts -= dts_offset;
          if (pkt3->pkt_pts != PTS_UNSET)
            pkt3->pkt_pts -= dts_offset;
@@ -1819,7 +1906,15 @@ index 9597fc0..bb8e2bf 100644
          dvr_thread_pkt_stats(de, pkt3, 1);
          muxer_write_pkt(prch->prch_muxer, sm->sm_type, pkt3);
        } else {
-@@ -1897,6 +2358,9 @@ dvr_thread(void *aux)
+@@ -1891,12 +2394,16 @@ dvr_thread(void *aux)
+         rs = DVR_RS_EPG_WAIT;
+       else if (epg_running == 2)
+         rs = DVR_RS_COMMERCIAL;
+-      dvr_rec_set_state(de, rs, 0);
++      if (!storage_retry)
++        dvr_rec_set_state(de, rs, 0);
+ 
+       if (ss == NULL)
          break;
  
        if ((rs == DVR_RS_COMMERCIAL && comm_skip) || !epg_running) {
@@ -1829,16 +1924,64 @@ index 9597fc0..bb8e2bf 100644
          if (packets && running_start == 0) {
            dvr_streaming_restart(de, &run);
            packets = 0;
-@@ -1930,6 +2394,8 @@ dvr_thread(void *aux)
+@@ -1913,7 +2420,15 @@ dvr_thread(void *aux)
+       }
+ 
+       if (muxing == 0) {
+-        if (!dvr_thread_rec_start(&de, ss, &run, &started, &dts_offset, postproc))
++        if (storage_retry && mclk() < storage_retry)
++          break;
++        int ready = dvr_thread_rec_start(&de, ss, &run, &started, &dts_offset, postproc);
++        if (ready == -EAGAIN) {
++          storage_retry = mclk() + sec2mono(1);
++          streaming_queue_clear(&backlog);
++          break;
++        }
++        if (!ready)
+         {
+           tvherror(LS_DVR, "Recording thread failed to start. (SMT_MPEGTS)");
+           run = 0;
+@@ -1922,17 +2437,36 @@ dvr_thread(void *aux)
+         tvhtrace(LS_DVR, "%s - muxing activated", idnode_uuid_as_str(&de->de_id, ubuf));
+       }
+ 
++      storage_retry = 0;
+       muxing = 1;
++      int write_error = 0;
+       while ((sm2 = TAILQ_FIRST(&backlog)) != NULL) {
+         TAILQ_REMOVE(&backlog, sm2, sm_link);
+         dvr_thread_mpegts_stats(de, sm2->sm_data);
+-        muxer_write_pkt(prch->prch_muxer, sm2->sm_type, sm2->sm_data);
++        write_error = muxer_write_pkt(prch->prch_muxer, sm2->sm_type, sm2->sm_data);
          sm2->sm_data = NULL;
          streaming_msg_free(sm2);
++        if (write_error) break;
        }
 +      dvr_input_gap_check(de, &input_gap, 1, running_disabled, comm_skip,
 +                            real_start, &initial_gap_checked);
        dvr_thread_mpegts_stats(de, sm->sm_data);
-       muxer_write_pkt(prch->prch_muxer, sm->sm_type, sm->sm_data);
-       sm->sm_data = NULL;
-@@ -1946,6 +2412,9 @@ dvr_thread(void *aux)
+-      muxer_write_pkt(prch->prch_muxer, sm->sm_type, sm->sm_data);
+-      sm->sm_data = NULL;
++      if (!write_error) {
++        write_error = muxer_write_pkt(prch->prch_muxer, sm->sm_type, sm->sm_data);
++        sm->sm_data = NULL;
++      }
++      if (write_error && prch->prch_muxer->m_rotate_fd) {
++        streaming_queue_clear(&backlog);
++        if (dvr_thread_global_lock(de, &run)) {
++          if (de->de_input_gaps < UINT32_MAX)
++            de->de_input_gaps++;
++          dvr_thread_epilog(de, NULL);
++          dvr_thread_global_unlock(de);
++          started = muxing = 0;
++          storage_retry = mclk() + sec2mono(1);
++        }
++        break;
++      }
+       dvr_notify(de);
+       packets++;
+       break;
+@@ -1946,6 +2480,9 @@ dvr_thread(void *aux)
        break;
  
      case SMT_STOP:
@@ -1848,7 +1991,7 @@ index 9597fc0..bb8e2bf 100644
         if (sm->sm_code == SM_CODE_SOURCE_RECONFIGURED) {
  	 // Subscription is restarting, wait for SMT_START
  	 if (muxing)
-@@ -1955,10 +2424,7 @@ dvr_thread(void *aux)
+@@ -1955,10 +2492,7 @@ dvr_thread(void *aux)
         } else if(sm->sm_code == 0) {
  	 // Recording is completed
  
@@ -1860,7 +2003,7 @@ index 9597fc0..bb8e2bf 100644
          goto fin;
  
        } else if (de->de_last_error != sm->sm_code) {
-@@ -1974,6 +2440,15 @@ fin:
+@@ -1974,6 +2508,15 @@ fin:
          if (!dvr_thread_global_lock(de, &run))
            break;
          dvr_thread_epilog(de, postproc);
@@ -1876,7 +2019,7 @@ index 9597fc0..bb8e2bf 100644
          dvr_thread_global_unlock(de);
  	start_time = 0;
  	started = 0;
-@@ -2022,6 +2497,8 @@ fin:
+@@ -2022,6 +2565,8 @@ fin:
        break;
  
      case SMT_EXIT:
@@ -1885,8 +2028,12 @@ index 9597fc0..bb8e2bf 100644
        run = 0;
        break;
      }//END of switch statement
-@@ -2100,13 +2577,41 @@ dvr_thread_epilog(dvr_entry_t *de, const char *dvr_postproc)
-   if (prch == NULL)
+@@ -2097,16 +2642,49 @@ dvr_thread_epilog(dvr_entry_t *de, const char *dvr_postproc)
+ 
+   lock_assert(&global_lock);
+ 
+-  if (prch == NULL)
++  if (prch == NULL || prch->prch_muxer == NULL)
      return;
  
 -  muxer_close(prch->prch_muxer);
@@ -1910,6 +2057,11 @@ index 9597fc0..bb8e2bf 100644
 +               "G3BD: recording write/finalize failure: "
 +               "close_rc=%d muxer_errors=%d",
 +               close_rc, write_errors);
++
++      f = htsmsg_field_last(de->de_files);
++      e = f ? htsmsg_field_get_map(f) : NULL;
++      if (e)
++        htsmsg_set_u32(e, "segment_interrupted", 1);
 +
 +      /* Preserve an earlier, more specific streaming error. */
 +      if (de->de_last_error == SM_CODE_OK)
@@ -3957,7 +4109,7 @@ index 7c08501..9d1aec4 100644
      }
    }
 diff --git a/src/htsp_server.c b/src/htsp_server.c
-index 4efa3fd..e87f5d5 100644
+index 4efa3fd..c99d3dd 100644
 --- a/src/htsp_server.c
 +++ b/src/htsp_server.c
 @@ -18,6 +18,12 @@
@@ -4002,17 +4154,18 @@ index 4efa3fd..e87f5d5 100644
  
    /**
     * Async mode
-@@ -215,6 +229,9 @@ typedef struct htsp_file {
+@@ -215,6 +229,10 @@ typedef struct htsp_file {
    LIST_ENTRY(htsp_file) hf_link;
    int hf_id;          // ID sent to client
    int hf_fd;          // Our file descriptor
++  char hf_live_uuid[UUID_HEX_SIZE];
 +  dvr_segment_t *hf_segments;
 +  uint8_t *hf_offsets;
 +  dvr_segment_view_t hf_view;
    char *hf_path;      // For logging
    uint32_t  hf_de_id; // Associated dvr entry
    th_subscription_t *hf_subscription;
-@@ -230,14 +247,13 @@ static void
+@@ -230,14 +248,13 @@ static void
  htsp_trace(htsp_connection_t *htsp, int subsystem,
             const char *prefix, htsmsg_t *m)
  {
@@ -4034,7 +4187,7 @@ index 4efa3fd..e87f5d5 100644
  }
  
  static void
-@@ -763,7 +779,7 @@ htsp_file_open(htsp_connection_t *htsp, const char *path, int fd, dvr_entry_t *d
+@@ -763,7 +780,7 @@ htsp_file_open(htsp_connection_t *htsp, const char *path, int fd, dvr_entry_t *d
  {
    struct stat st;
  
@@ -4043,7 +4196,7 @@ index 4efa3fd..e87f5d5 100644
      tvh_mutex_unlock(&global_lock);
      fd = tvh_open(path, O_RDONLY, 0);
      tvhdebug(LS_HTSP, "Opening file %s -- %s", path, fd < 0 ? strerror(errno) : "OK");
-@@ -773,9 +789,18 @@ htsp_file_open(htsp_connection_t *htsp, const char *path, int fd, dvr_entry_t *d
+@@ -773,9 +790,18 @@ htsp_file_open(htsp_connection_t *htsp, const char *path, int fd, dvr_entry_t *d
    }
  
    htsp_file_t *hf = calloc(1, sizeof(htsp_file_t));
@@ -4062,7 +4215,7 @@ index 4efa3fd..e87f5d5 100644
    hf->hf_de_id = de ? idnode_get_short_uuid(&de->de_id) : 0;
  
    if (de) {
-@@ -833,6 +858,13 @@ htsp_file_destroy(htsp_file_t *hf)
+@@ -833,6 +859,13 @@ htsp_file_destroy(htsp_file_t *hf)
    }
    free(hf->hf_path);
    close(hf->hf_fd);
@@ -4076,7 +4229,7 @@ index 4efa3fd..e87f5d5 100644
    free(hf);
  }
  
-@@ -1158,7 +1190,7 @@ htsp_build_dvrentry(htsp_connection_t *htsp, dvr_entry_t *de, const char *method
+@@ -1158,7 +1191,7 @@ htsp_build_dvrentry(htsp_connection_t *htsp, dvr_entry_t *de, const char *method
      break;
    case DVR_RECORDING:
      s = "recording";
@@ -4085,7 +4238,7 @@ index 4efa3fd..e87f5d5 100644
      if (de->de_rec_state == DVR_RS_ERROR ||
         (de->de_rec_state == DVR_RS_PENDING && de->de_last_error != SM_CODE_OK))
      {
-@@ -1168,7 +1200,7 @@ htsp_build_dvrentry(htsp_connection_t *htsp, dvr_entry_t *de, const char *method
+@@ -1168,7 +1201,7 @@ htsp_build_dvrentry(htsp_connection_t *htsp, dvr_entry_t *de, const char *method
      break;
    case DVR_COMPLETED:
      s = "completed";
@@ -4094,7 +4247,7 @@ index 4efa3fd..e87f5d5 100644
      if (fsize < 0)
        error = "File missing";
      else if(!dvr_entry_is_completed_ok(de))
-@@ -1638,6 +1670,153 @@ htsp_method_getSysTime(htsp_connection_t *htsp, htsmsg_t *in)
+@@ -1638,6 +1671,153 @@ htsp_method_getSysTime(htsp_connection_t *htsp, htsmsg_t *in)
    return out;
  }
  
@@ -4248,7 +4401,7 @@ index 4efa3fd..e87f5d5 100644
  /**
   * Switch the HTSP connection into async mode
   */
-@@ -1729,8 +1908,14 @@ htsp_method_async(htsp_connection_t *htsp, htsmsg_t *in)
+@@ -1729,8 +1909,14 @@ htsp_method_async(htsp_connection_t *htsp, htsmsg_t *in)
  
    /* Send all DVR entries */
    LIST_FOREACH(de, &dvrentries, de_global_link)
@@ -4265,7 +4418,7 @@ index 4efa3fd..e87f5d5 100644
  
    /* Send EPG updates */
    if (epg)
-@@ -1743,6 +1928,8 @@ htsp_method_async(htsp_connection_t *htsp, htsmsg_t *in)
+@@ -1743,6 +1929,8 @@ htsp_method_async(htsp_connection_t *htsp, htsmsg_t *in)
  
    /* Insert in list so it will get all updates */
    LIST_INSERT_HEAD(&htsp_async_connections, htsp, htsp_async_link);
@@ -4274,7 +4427,7 @@ index 4efa3fd..e87f5d5 100644
  
    return NULL;
  }
-@@ -2941,6 +3128,130 @@ htsp_method_filter_stream(htsp_connection_t *htsp, htsmsg_t *in)
+@@ -2941,6 +3129,227 @@ htsp_method_filter_stream(htsp_connection_t *htsp, htsmsg_t *in)
  /**
   * Open file
   */
@@ -4296,7 +4449,7 @@ index 4efa3fd..e87f5d5 100644
 +  char *path = NULL;
 +  htsmsg_t *rep;
 +  htsp_file_t *hf;
-+  int fd = -1, rc, continuous = 1;
++  int fd = -1, rc, continuous = 1, interrupted = 0;
 +  idnode_uuid_as_str(&de->de_id, uuid);
 +  HTSMSG_FOREACH(field, de->de_files) count++;
 +  if (count < 2 || count > 128)
@@ -4311,14 +4464,25 @@ index 4efa3fd..e87f5d5 100644
 +    size_t len = name ? strlen(name) : 0;
 +    if (len < 3 || strcmp(name + len - 3, ".ts")) goto fail;
 +    if (htsmsg_get_u32_or_default(file, "g3bd_file_open", 0)) goto fail;
++    if (htsmsg_get_u32_or_default(file, "segment_interrupted", 0))
++      interrupted = 1;
 +    if (token || !strncmp(name, "/var/media/", 11))
 +      fd = dvr_open_recording_usb_file(name, token);
 +    else
 +      fd = tvh_open(name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK, 0);
-+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) ||
-+        st.st_size % 188 ||
-+        (!st.st_size && (!i || HTSMSG_NEXT(field) || !dvr_recording_empty_tail_ok(de, file))))
++    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode))
 +      goto fail;
++    int64_t size = dvr_recording_ts_size(file, st.st_size);
++    if (size % 188)
++      goto fail;
++    if (!size) {
++      if (!dvr_recording_empty_tail_ok(de, file) ||
++          (HTSMSG_NEXT(field) && !htsmsg_get_u32_or_default(file, "segment_interrupted", 0)))
++        goto fail;
++      close(fd);
++      fd = -1;
++      continue;
++    }
 +    if (!i) {
 +      path = strdup(name);
 +      if (!path) goto fail;
@@ -4327,15 +4491,19 @@ index 4efa3fd..e87f5d5 100644
 +          htsmsg_get_u32_or_default(file, "r21_continuous", 0)))
 +      continuous = 0;
 +    segments[i].fd = fd;
-+    segments[i].size = st.st_size;
++    segments[i].size = size;
 +    i++;
 +    fd = -1;
 +  }
-+  if (dvr_segment_view_init(&view, segments, count - !segments[count-1].size)) goto fail;
++  if (dvr_segment_view_init(&view, segments, i)) goto fail;
 +  tvh_mutex_unlock(&global_lock);
-+  /* True uninterrupted rotations preserve the original stream bytes.
-+   * Older/restarted recordings still need the validated full CC scan. */
-+  if (continuous) {
++  /* A capture gap is a real discontinuity, so keep its original CC.
++   * Older files without interruption metadata retain their CC scan. */
++  if (interrupted) {
++    free(offsets);
++    offsets = NULL;
++    rc = 0;
++  } else if (continuous) {
 +    memset(offsets, 0, view.count * DVR_TS_PID_COUNT);
 +    rc = 0;
 +  } else {
@@ -4354,27 +4522,33 @@ index 4efa3fd..e87f5d5 100644
 +    const char *name = file ? htsmsg_get_str(file, "filename") : NULL;
 +    const char *token = file ? htsmsg_get_str(file, "g3bd_usb_volume_id") : NULL;
 +    struct stat pinned, now;
-+    if (!name || j >= count ||
-+        (j >= view.count && !dvr_recording_empty_tail_ok(de, file)) ||
-+        htsmsg_get_u32_or_default(file, "g3bd_file_open", 0) ||
-+        (continuous && j && !htsmsg_get_u32_or_default(file, "segment_continuous",
-+          htsmsg_get_u32_or_default(file, "r21_continuous", 0))))
++    if (!name || htsmsg_get_u32_or_default(file, "g3bd_file_open", 0))
 +      goto fail;
 +    if (token || !strncmp(name, "/var/media/", 11))
 +      fd = dvr_open_recording_usb_file(name, token);
 +    else
 +      fd = tvh_open(name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK, 0);
-+    if (fd < 0 || fstat(fd, &now) || fstat(segments[j].fd, &pinned) ||
-+        now.st_dev != pinned.st_dev || now.st_ino != pinned.st_ino ||
-+        now.st_size != segments[j].size || pinned.st_size != segments[j].size)
++    if (fd < 0 || fstat(fd, &now) || !S_ISREG(now.st_mode))
 +      goto fail;
++    int64_t size = dvr_recording_ts_size(file, now.st_size);
++    if (!size) {
++      if (!dvr_recording_empty_tail_ok(de, file) ||
++          (HTSMSG_NEXT(field) && !htsmsg_get_u32_or_default(file, "segment_interrupted", 0)))
++        goto fail;
++    } else {
++      if (j >= i || fstat(segments[j].fd, &pinned) ||
++          now.st_dev != pinned.st_dev || now.st_ino != pinned.st_ino ||
++          size != segments[j].size ||
++          dvr_recording_ts_size(file, pinned.st_size) != segments[j].size ||
++          (continuous && j && !htsmsg_get_u32_or_default(file, "segment_continuous",
++            htsmsg_get_u32_or_default(file, "r21_continuous", 0))))
++        goto fail;
++      j++;
++    }
 +    close(fd);
 +    fd = -1;
-+    j++;
 +  }
-+  if (j != count) goto fail;
-+  if (view.count < count)
-+    close(segments[--i].fd);
++  if (j != i) goto fail;
 +  fd = dup(segments[0].fd);
 +  if (fd < 0) goto fail;
 +  rep = htsp_file_open(htsp, path, fd, de);
@@ -4402,10 +4576,86 @@ index 4efa3fd..e87f5d5 100644
 +  return htsp_error(htsp, N_("Recording segments unavailable"));
 +}
 +
++/* Rebuild the growing view from authorized files. Preserve the logical
++ * cursor, and keep the previous descriptors pinned until validation succeeds. */
++static int
++htsp_refresh_growing_recording(htsp_connection_t *htsp, htsp_file_t *hf,
++                               dvr_entry_t *de)
++{
++  htsmsg_field_t *field;
++  dvr_segment_t *segments;
++  dvr_segment_view_t view;
++  size_t count = 0, i;
++  int fd = -1;
++  char uuid[UUID_HEX_SIZE];
++
++  if (!de || !de->de_files ||
++      strcmp(hf->hf_live_uuid, idnode_uuid_as_str(&de->de_id, uuid)) ||
++      dvr_entry_verify(de, htsp->htsp_granted_access, 1))
++    return -1;
++
++  segments = calloc(128, sizeof(*segments));
++  if (!segments)
++    return -1;
++  HTSMSG_FOREACH(field, de->de_files) {
++    htsmsg_t *file = htsmsg_field_get_map(field);
++    const char *path = file ? htsmsg_get_str(file, "filename") : NULL;
++    const char *token = file ? htsmsg_get_str(file, "g3bd_usb_volume_id") : NULL;
++    size_t len = path ? strlen(path) : 0;
++    struct stat st;
++    int64_t size;
++    if (len < 3 || strcmp(path + len - 3, ".ts") || count == 128)
++      goto fail;
++    fd = token || !strncmp(path, "/var/media/", 11)
++      ? dvr_open_recording_usb_file(path, token)
++      : tvh_open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK, 0);
++    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode))
++      goto fail;
++    size = dvr_recording_ts_size(file, st.st_size);
++    if (size % 188)
++      goto fail;
++    if (!size) {
++      if (!dvr_recording_empty_tail_ok(de, file) ||
++          (HTSMSG_NEXT(field) && !htsmsg_get_u32_or_default(file, "segment_interrupted", 0)))
++        goto fail;
++      close(fd);
++    } else {
++      if (count < hf->hf_view.count) {
++        struct stat old;
++        if (fstat(hf->hf_segments[count].fd, &old) ||
++            old.st_dev != st.st_dev || old.st_ino != st.st_ino ||
++            size < hf->hf_segments[count].size ||
++            (count + 1 < hf->hf_view.count && size != hf->hf_segments[count].size))
++          goto fail;
++      }
++      segments[count++] = (dvr_segment_t){ .fd = fd, .size = size };
++    }
++    fd = -1;
++  }
++  if (count < hf->hf_view.count ||
++      dvr_segment_view_init(&view, segments, count))
++    goto fail;
++  view.position = hf->hf_view.position;
++  for (i = 0; i < hf->hf_view.count; i++)
++    close(hf->hf_segments[i].fd);
++  free(hf->hf_segments);
++  hf->hf_segments = segments;
++  hf->hf_view = view;
++  return 0;
++
++fail:
++  if (fd >= 0)
++    close(fd);
++  for (i = 0; i < count; i++)
++    close(segments[i].fd);
++  free(segments);
++  return -1;
++}
++
  static htsmsg_t *
  htsp_method_file_open(htsp_connection_t *htsp, htsmsg_t *in)
  {
-@@ -2964,12 +3275,30 @@ htsp_method_file_open(htsp_connection_t *htsp, htsmsg_t *in)
+@@ -2964,12 +3373,61 @@ htsp_method_file_open(htsp_connection_t *htsp, htsmsg_t *in)
      if (dvr_entry_verify(de, htsp->htsp_granted_access, 1))
        return htsp_error(htsp, N_("User does not have access"));
  
@@ -4415,6 +4665,37 @@ index 4efa3fd..e87f5d5 100644
 +      size_t len = last_name ? strlen(last_name) : 0;
 +      if (len >= 3 && !strcmp(last_name + len - 3, ".ts"))
 +        return htsp_open_recording_segments(htsp, de);
++    }
++    if (de->de_sched_state == DVR_RECORDING && de->de_files) {
++      htsmsg_field_t *first = HTSMSG_FIRST(de->de_files);
++      htsmsg_t *file = first ? htsmsg_field_get_map(first) : NULL;
++      const char *path = file ? htsmsg_get_str(file, "filename") : NULL;
++      size_t len = path ? strlen(path) : 0;
++      if (len >= 3 && !strcmp(path + len - 3, ".ts")) {
++        htsp_file_t snapshot = {0}, *handle;
++        htsmsg_t *reply;
++        size_t i;
++        idnode_uuid_as_str(&de->de_id, snapshot.hf_live_uuid);
++        if (htsp_refresh_growing_recording(htsp, &snapshot, de))
++          return htsp_error(htsp, N_("Recording segments unavailable"));
++        int fd = dup(snapshot.hf_segments[0].fd);
++        if (fd < 0)
++          reply = htsp_error(htsp, N_("Recording segments unavailable"));
++        else
++          reply = htsp_file_open(htsp, path, fd, de);
++        handle = htsp_file_find(htsp, reply);
++        if (handle) {
++          memcpy(handle->hf_live_uuid, snapshot.hf_live_uuid, sizeof(handle->hf_live_uuid));
++          handle->hf_segments = snapshot.hf_segments;
++          handle->hf_view = snapshot.hf_view;
++          htsmsg_set_s64(reply, "size", snapshot.hf_view.size);
++        } else {
++          for (i = 0; i < snapshot.hf_view.count; i++)
++            close(snapshot.hf_segments[i].fd);
++          free(snapshot.hf_segments);
++        }
++        return reply;
++      }
 +    }
      filename = dvr_get_filename(de);
  
@@ -4437,7 +4718,7 @@ index 4efa3fd..e87f5d5 100644
  
    } else if ((s2 = tvh_strbegins(str, "imagecache/")) != NULL) {
      int r, fd = -1;
-@@ -3003,9 +3332,33 @@ htsp_method_file_read(htsp_connection_t *htsp, htsmsg_t *in)
+@@ -3003,9 +3461,39 @@ htsp_method_file_read(htsp_connection_t *htsp, htsmsg_t *in)
    if(hf == NULL)
      return htsp_error(htsp, N_("Invalid file"));
  
@@ -4446,6 +4727,11 @@ index 4efa3fd..e87f5d5 100644
      return htsp_error(htsp, N_("Invalid parameters"));
  
 +  if (hf->hf_segments) {
++    int64_t position = htsmsg_get_s64(in, "offset", &off) ? hf->hf_view.position : off;
++    if (hf->hf_live_uuid[0] && size && position >= 0 &&
++        (position >= hf->hf_view.size || size > hf->hf_view.size - position) &&
++        htsp_refresh_growing_recording(htsp, hf, dvr_entry_find_by_id(hf->hf_de_id)))
++      return htsp_error(htsp, N_("Recording segments unavailable"));
 +    dvr_segment_view_t view = hf->hf_view;
 +    ssize_t n;
 +    void *data = malloc(size ? (size_t)size : 1);
@@ -4456,7 +4742,8 @@ index 4efa3fd..e87f5d5 100644
 +      return htsp_error(htsp, N_("Seek error"));
 +    }
 +    tvh_mutex_unlock(&global_lock);
-+    n = dvr_ts_read(&view, hf->hf_offsets, data, (size_t)size);
++    n = hf->hf_offsets ? dvr_ts_read(&view, hf->hf_offsets, data, (size_t)size)
++                       : dvr_segment_view_read(&view, data, (size_t)size);
 +    tvh_mutex_lock(&global_lock);
 +    if (n < 0) {
 +      free(data);
@@ -4472,7 +4759,16 @@ index 4efa3fd..e87f5d5 100644
    fd = hf->hf_fd;
  
    tvh_mutex_unlock(&global_lock);
-@@ -3095,7 +3448,7 @@ htsp_method_file_stat(htsp_connection_t *htsp, htsmsg_t *in)
+@@ -3090,12 +3578,16 @@ htsp_method_file_stat(htsp_connection_t *htsp, htsmsg_t *in)
+   if(hf == NULL)
+     return htsp_error(htsp, N_("Invalid file"));
+ 
++  if (hf->hf_live_uuid[0] &&
++      htsp_refresh_growing_recording(htsp, hf, dvr_entry_find_by_id(hf->hf_de_id)))
++    return htsp_error(htsp, N_("Recording segments unavailable"));
++
+   fd = hf->hf_fd;
+ 
    tvh_mutex_unlock(&global_lock);
    rep = htsmsg_create_map();
    if(!fstat(fd, &st)) {
@@ -4481,11 +4777,14 @@ index 4efa3fd..e87f5d5 100644
      htsmsg_add_s64(rep, "mtime", st.st_mtime);
    }
    tvh_mutex_lock(&global_lock);
-@@ -3134,6 +3487,13 @@ htsp_method_file_seek(htsp_connection_t *htsp, htsmsg_t *in)
+@@ -3134,6 +3626,16 @@ htsp_method_file_seek(htsp_connection_t *htsp, htsmsg_t *in)
      whence = SEEK_SET;
    }
  
 +  if (hf->hf_segments) {
++    if (hf->hf_live_uuid[0] &&
++        htsp_refresh_growing_recording(htsp, hf, dvr_entry_find_by_id(hf->hf_de_id)))
++      return htsp_error(htsp, N_("Recording segments unavailable"));
 +    off = dvr_segment_view_seek(&hf->hf_view, off, whence);
 +    if (off < 0) return htsp_error(htsp, N_("Seek error"));
 +    rep = htsmsg_create_map();
@@ -4495,7 +4794,7 @@ index 4efa3fd..e87f5d5 100644
    fd = hf->hf_fd;
    tvh_mutex_unlock(&global_lock);
  
-@@ -3442,11 +3802,11 @@ readmsg:
+@@ -3442,11 +3944,11 @@ readmsg:
      }
  
      if((method = htsmsg_get_str(m, "method")) != NULL) {
@@ -4508,7 +4807,7 @@ index 4efa3fd..e87f5d5 100644
  
            if((htsp->htsp_granted_access->aa_rights &
                htsp_methods[i].privmask) !=
-@@ -3632,6 +3992,12 @@ htsp_serve(int fd, void **opaque, struct sockaddr_storage *source,
+@@ -3632,6 +4134,12 @@ htsp_serve(int fd, void **opaque, struct sockaddr_storage *source,
      LIST_REMOVE(&htsp, htsp_async_link);
  
    mtimer_disarm(&htsp.htsp_epg_timer);
@@ -4521,7 +4820,7 @@ index 4efa3fd..e87f5d5 100644
  
    /* deregister this client */
    LIST_REMOVE(&htsp, htsp_link);
-@@ -3902,8 +4268,27 @@ _htsp_dvr_entry_update(dvr_entry_t *de, const char *method, htsmsg_t *msg)
+@@ -3902,8 +4410,27 @@ _htsp_dvr_entry_update(dvr_entry_t *de, const char *method, htsmsg_t *msg)
    LIST_FOREACH(htsp, &htsp_async_connections, htsp_async_link) {
      if (htsp->htsp_async_mode & HTSP_ASYNC_ON)
        if (!dvr_entry_verify(de, htsp->htsp_granted_access, 1)) {
@@ -4551,7 +4850,7 @@ index 4efa3fd..e87f5d5 100644
          htsp_send_message(htsp, m, NULL);
        }
    }
-@@ -3938,6 +4323,9 @@ htsp_dvr_entry_update_stats(dvr_entry_t *de)
+@@ -3938,6 +4465,9 @@ htsp_dvr_entry_update_stats(dvr_entry_t *de)
    LIST_FOREACH(htsp, &htsp_async_connections, htsp_async_link) {
      if (htsp->htsp_async_mode & HTSP_ASYNC_ON){
        if (!dvr_entry_verify(de, htsp->htsp_granted_access, 1)) {
@@ -4561,7 +4860,7 @@ index 4efa3fd..e87f5d5 100644
          htsmsg_t *m = htsp_build_dvrentry(htsp, de, "dvrEntryUpdate", htsp->htsp_language, htsp->htsp_version <= 25 ? 0 : 1);
          htsp_send_message(htsp, m, NULL);
        }
-@@ -3955,6 +4343,11 @@ htsp_dvr_entry_delete(dvr_entry_t *de)
+@@ -3955,6 +4485,11 @@ htsp_dvr_entry_delete(dvr_entry_t *de)
    htsmsg_add_u32(m, "id", idnode_get_short_uuid(&de->de_id));
    htsmsg_add_str(m, "method", "dvrEntryDelete");
    htsp_async_send(m, HTSP_ASYNC_ON, de);
@@ -4573,7 +4872,7 @@ index 4efa3fd..e87f5d5 100644
  }
  
  /**
-@@ -4483,6 +4876,7 @@ _htsp_get_subscription_status(int smcode)
+@@ -4483,6 +5018,7 @@ _htsp_get_subscription_status(int smcode)
    case SM_CODE_INVALID_TARGET:
      return "invalidTarget";
    case SM_CODE_USER_ACCESS:
@@ -12829,14 +13128,16 @@ index 13b4379..386e713 100644
    mk->m_init         = mkv_muxer_init;
    mk->m_reconfigure  = mkv_muxer_reconfigure;
 diff --git a/src/muxer/muxer_pass.c b/src/muxer/muxer_pass.c
-index 22e8741..d4303df 100644
+index 22e8741..5d1b88d 100644
 --- a/src/muxer/muxer_pass.c
 +++ b/src/muxer/muxer_pass.c
-@@ -29,14 +29,22 @@
+@@ -29,14 +29,25 @@
  #include "input/mpegts/dvb.h"
  #include "muxer_pass.h"
  #include "spawn.h"
 +#include "dvr/dvr_fat32.h"
++#include "dvr/dvr_usb_storage.h"
++#include "dvr/dvr_usb_secure_open.h"
  
  #define PASS_PID_COUNT 8192
 +#define PASS_START_LIMIT (188 * 12000)
@@ -12852,10 +13153,11 @@ index 22e8741..d4303df 100644
    off_t pm_off;
 +  uint64_t pm_rotation_limit;
 +  int pm_rotation_checked;
++  int64_t pm_mount_check;
    int   pm_fd;
    int   pm_ofd;
    int   pm_seekable;
-@@ -55,6 +63,30 @@ typedef struct pass_muxer {
+@@ -55,6 +66,30 @@ typedef struct pass_muxer {
    size_t             pm_pid_buf_size;
    uint8_t            pm_pid_active;
  
@@ -12886,7 +13188,7 @@ index 22e8741..d4303df 100644
    /* TS muxing */
    uint8_t  pm_rewrite_sdt;
    uint8_t  pm_rewrite_nit;
-@@ -80,6 +112,12 @@ typedef struct pass_muxer {
+@@ -80,6 +115,12 @@ typedef struct pass_muxer {
  static void
  pass_muxer_write(muxer_t *m, const void *data, size_t size);
  
@@ -12899,7 +13201,7 @@ index 22e8741..d4303df 100644
  static uint16_t
  pass_muxer_map_pid(const pass_muxer_t *pm, uint16_t pid)
  {
-@@ -347,6 +385,8 @@ pass_muxer_pat_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
+@@ -347,6 +388,8 @@ pass_muxer_pat_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
  
    if (ol > 0 && (l = dvb_table_remux(mt, out, ol, &ob)) > 0) {
      pass_muxer_write((muxer_t *)pm, ob, l);
@@ -12908,7 +13210,7 @@ index 22e8741..d4303df 100644
      free(ob);
    }
  }
-@@ -354,6 +394,18 @@ pass_muxer_pat_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
+@@ -354,6 +397,18 @@ pass_muxer_pat_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
  /*
   *
   */
@@ -12927,7 +13229,7 @@ index 22e8741..d4303df 100644
  static void
  pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
  {
-@@ -362,8 +414,11 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
+@@ -362,8 +417,11 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
    uint8_t present[8192 / 8] = { 0 };
    uint16_t sid, pid;
    int l, ol, i;
@@ -12939,7 +13241,7 @@ index 22e8741..d4303df 100644
    memcpy(out, buf, ol = 3);
    buf += ol;
    len -= ol;
-@@ -383,6 +438,7 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
+@@ -383,6 +441,7 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
    if (pid != pm->pm_ss->ss_pcr_pid) {
      tvhdebug(LS_PASS, "%s: defer PMT: PCR PID %d != current %d",
               pm->pm_filename ?: "Pass muxer", pid, pm->pm_ss->ss_pcr_pid);
@@ -12947,7 +13249,7 @@ index 22e8741..d4303df 100644
      return;
    }
  
-@@ -421,6 +477,9 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
+@@ -421,6 +480,9 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
          break;
      }
      if (i < pm->pm_ss->ss_num_components) {
@@ -12957,7 +13259,7 @@ index 22e8741..d4303df 100644
        memcpy(out + ol, buf, 5 + l);
        pid = pass_muxer_map_pid(pm, pid);
        out[ol + 1] = (out[ol + 1] & 0xe0) | (pid >> 8);
-@@ -432,10 +491,6 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
+@@ -432,10 +494,6 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
      len -= 5 + l;
    }
  
@@ -12968,7 +13270,7 @@ index 22e8741..d4303df 100644
    /* A partial overlap (for example unchanged teletext) is not sufficient.
     * Check selected ES, rather than rejecting unselected broadcast data PIDs.
     * A dedicated PCR component need not have an ES entry in the PMT. */
-@@ -449,10 +504,42 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
+@@ -449,10 +507,42 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
      if (!(present[pid / 8] & (1 << (pid % 8)))) {
        tvhdebug(LS_PASS, "%s: defer PMT: selected PID %d is absent",
                 pm->pm_filename ?: "Pass muxer", pid);
@@ -13011,7 +13313,7 @@ index 22e8741..d4303df 100644
    /* update section length */
    out[1] = (out[1] & 0xf0) | ((ol + 4 - 3) >> 8);
    out[2] = (ol + 4 - 3) & 0xff;
-@@ -461,6 +548,8 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
+@@ -461,6 +551,8 @@ pass_muxer_pmt_cb(mpegts_psi_table_t *mt, const uint8_t *buf, int len)
  
    if (ol > 0 && (l = dvb_table_remux(mt, out, ol, &ob)) > 0) {
      pass_muxer_write((muxer_t *)pm, ob, l);
@@ -13020,7 +13322,7 @@ index 22e8741..d4303df 100644
      free(ob);
    }
  }
-@@ -707,12 +796,146 @@ pass_muxer_mime(muxer_t* m, const struct streaming_start *ss)
+@@ -707,12 +799,146 @@ pass_muxer_mime(muxer_t* m, const struct streaming_start *ss)
  /**
   * Generate the pmt and pat from a streaming start message
   */
@@ -13167,7 +13469,7 @@ index 22e8741..d4303df 100644
  
    pm->pm_src_sid     = ss->ss_service_id;
    pm->pm_src_tsid    = ss->ss_si.si_tsid;
-@@ -731,7 +954,8 @@ pass_muxer_reconfigure(muxer_t* m, const struct streaming_start *ss)
+@@ -731,7 +957,8 @@ pass_muxer_reconfigure(muxer_t* m, const struct streaming_start *ss)
    pm->pm_rewrite_nit = !!pm->m_config.u.pass.m_rewrite_nit;
    pm->pm_rewrite_eit = !!pm->m_config.u.pass.m_rewrite_eit;
  
@@ -13177,7 +13479,7 @@ index 22e8741..d4303df 100644
  
    for(i=0; i < ss->ss_num_components; i++) {
      ssc = &ss->ss_components[i];
-@@ -763,6 +987,23 @@ pass_muxer_reconfigure(muxer_t* m, const struct streaming_start *ss)
+@@ -763,6 +990,23 @@ pass_muxer_reconfigure(muxer_t* m, const struct streaming_start *ss)
      pm->pm_pmt.mt_pid = pm->pm_pmt_pid;
    }
  
@@ -13201,7 +13503,7 @@ index 22e8741..d4303df 100644
    return 0;
  }
  
-@@ -773,6 +1014,36 @@ pass_muxer_reconfigure(muxer_t* m, const struct streaming_start *ss)
+@@ -773,6 +1017,36 @@ pass_muxer_reconfigure(muxer_t* m, const struct streaming_start *ss)
  static int
  pass_muxer_init(muxer_t* m, struct streaming_start *ss, const char *name)
  {
@@ -13238,7 +13540,7 @@ index 22e8741..d4303df 100644
    return pass_muxer_reconfigure(m, ss);
  }
  
-@@ -827,6 +1098,71 @@ pass_muxer_open_stream(muxer_t *m, int fd)
+@@ -827,6 +1101,71 @@ pass_muxer_open_stream(muxer_t *m, int fd)
  /**
   * Open the file and set the file descriptor
   */
@@ -13310,7 +13612,7 @@ index 22e8741..d4303df 100644
  static int
  pass_muxer_open_file(muxer_t *m, const char *filename)
  {
-@@ -863,7 +1199,7 @@ pass_muxer_open_file(muxer_t *m, const char *filename)
+@@ -863,7 +1202,7 @@ pass_muxer_open_file(muxer_t *m, const char *filename)
   * Write data to the file descriptor
   */
  static void
@@ -13319,7 +13621,7 @@ index 22e8741..d4303df 100644
  {
    pass_muxer_t *pm = (pass_muxer_t*)m;
    int ret;
-@@ -900,6 +1236,53 @@ pass_muxer_write(muxer_t *m, const void *data, size_t size)
+@@ -900,6 +1239,73 @@ pass_muxer_write(muxer_t *m, const void *data, size_t size)
  }
  
  
@@ -13334,6 +13636,21 @@ index 22e8741..d4303df 100644
 +      pm->pm_fd != pm->pm_ofd || pm->pm_spawn_pid > 0) {
 +    pass_muxer_write_chunk(m, data, size);
 +    return;
++  }
++  if (!pm->pm_error && mclk() >= pm->pm_mount_check) {
++    const char *path = pm->pm_filename;
++    const char *end = path && !strncmp(path, "/var/media/", 11)
++      ? strchr(path + 11, '/') : NULL;
++    unsigned long id;
++    char mount[PATH_MAX];
++    if (!end || (size_t)(end - path) >= sizeof(mount))
++      goto disconnected;
++    memcpy(mount, path, end - path);
++    mount[end - path] = 0;
++    if (dvr_usb_storage_check_mount_identity(mount, &id) != 1 ||
++        !dvr_usb_secure_root_matches_id(pm->pm_fd, id))
++      goto disconnected;
++    pm->pm_mount_check = mclk() + sec2mono(1);
 +  }
 +  if (!pm->pm_rotation_checked) {
 +    if (dvr_fat32_limit_fd(pm->pm_fd, &pm->pm_rotation_limit))
@@ -13364,6 +13681,11 @@ index 22e8741..d4303df 100644
 +    size -= chunk;
 +  }
 +  return;
++disconnected:
++  pm->pm_error = ENODEV;
++  m->m_errors++;
++  tvhwarn(LS_PASS, "Recording USB mount is no longer available");
++  return;
 +fail:
 +  pm->pm_error = errno ? errno : EIO;
 +  m->m_errors++;
@@ -13373,7 +13695,7 @@ index 22e8741..d4303df 100644
  /**
   * Write TS packets to the file descriptor
   */
-@@ -982,21 +1365,17 @@ pass_muxer_process_payload(pass_muxer_t *pm, const uint8_t *src, size_t offset,
+@@ -982,21 +1388,17 @@ pass_muxer_process_payload(pass_muxer_t *pm, const uint8_t *src, size_t offset,
  }
  
  static void
@@ -13396,7 +13718,7 @@ index 22e8741..d4303df 100644
    if (pass_muxer_rewrite_enabled(pm)) {
      if (pass_muxer_output_buffer(pm, src, write_len))
        return;
-@@ -1032,6 +1411,250 @@ pass_muxer_write_ts(muxer_t *m, pktbuf_t *pb)
+@@ -1032,6 +1434,250 @@ pass_muxer_write_ts(muxer_t *m, pktbuf_t *pb)
  /**
   * Write a packet directly to the file descriptor
   */
@@ -13647,7 +13969,7 @@ index 22e8741..d4303df 100644
  static int
  pass_muxer_write_pkt(muxer_t *m, streaming_message_type_t smt, void *data)
  {
-@@ -1042,7 +1665,7 @@ pass_muxer_write_pkt(muxer_t *m, streaming_message_type_t smt, void *data)
+@@ -1042,7 +1688,7 @@ pass_muxer_write_pkt(muxer_t *m, streaming_message_type_t smt, void *data)
  
    switch(smt) {
    case SMT_MPEGTS:
@@ -13656,7 +13978,7 @@ index 22e8741..d4303df 100644
      break;
    default:
      //TODO: add support for v4l (MPEG-PS)
-@@ -1073,6 +1696,10 @@ pass_muxer_close(muxer_t *m)
+@@ -1073,6 +1719,10 @@ pass_muxer_close(muxer_t *m)
  {
    pass_muxer_t *pm = (pass_muxer_t*)m;
  
@@ -13667,7 +13989,7 @@ index 22e8741..d4303df 100644
    if(pm->pm_spawn_pid > 0)
      spawn_kill(pm->pm_spawn_pid, tvh_kill_to_sig(pm->m_config.u.pass.m_killsig),
                 pm->m_config.u.pass.m_killtimeout);
-@@ -1106,6 +1733,8 @@ pass_muxer_destroy(muxer_t *m)
+@@ -1106,6 +1756,8 @@ pass_muxer_destroy(muxer_t *m)
    free(pm->pm_pid_cc);
    free(pm->pm_pid_rewrite_cc);
    free(pm->pm_pid_buf);
@@ -13676,7 +13998,7 @@ index 22e8741..d4303df 100644
  
    dvb_table_parse_done(&pm->pm_pat);
    dvb_table_parse_done(&pm->pm_pmt);
-@@ -1134,6 +1763,7 @@ pass_muxer_create(const muxer_config_t *m_cfg,
+@@ -1134,6 +1786,7 @@ pass_muxer_create(const muxer_config_t *m_cfg,
    pm = calloc(1, sizeof(pass_muxer_t));
    pm->m_open_stream  = pass_muxer_open_stream;
    pm->m_open_file    = pass_muxer_open_file;
@@ -14411,7 +14733,7 @@ index 9b4fd82..abc71d7 100644
    stubs.runForceScanTests({
      view: DvbNetworksView,
 diff --git a/src/webui/webui.c b/src/webui/webui.c
-index 8057472..31b8944 100644
+index 8057472..45bfaca 100644
 --- a/src/webui/webui.c
 +++ b/src/webui/webui.c
 @@ -19,6 +19,7 @@
@@ -14738,7 +15060,7 @@ index 8057472..31b8944 100644
      return 0;
  
    tvh_mutex_lock(&global_lock);
-@@ -2605,8 +2693,14 @@ page_dvrfile_stats(http_connection_t *hc, size_t len, void *opaque)
+@@ -2605,8 +2693,15 @@ page_dvrfile_stats(http_connection_t *hc, size_t len, void *opaque)
  static int
  page_dvrfile(http_connection_t *hc, const char *remain, void *opaque)
  {
@@ -14752,17 +15074,18 @@ index 8057472..31b8944 100644
 +  dvr_segment_t segments[128];
 +  dvr_segment_view_t view;
 +  size_t count = 0, len;
++  int ts;
    dvr_entry_t *de;
    page_dvrfile_priv_t priv;
  
-@@ -2632,17 +2726,49 @@ page_dvrfile(http_connection_t *hc, const char *remain, void *opaque)
+@@ -2632,17 +2727,56 @@ page_dvrfile(http_connection_t *hc, const char *remain, void *opaque)
      return http_noaccess_code(hc);
    }
  
 +  last = htsmsg_field_last(de->de_files);
 +  len = strlen(filename);
-+  field = len >= 3 && !strcmp(filename + len - 3, ".ts")
-+    ? HTSMSG_FIRST(de->de_files) : last;
++  ts = len >= 3 && !strcmp(filename + len - 3, ".ts");
++  field = ts ? HTSMSG_FIRST(de->de_files) : last;
 +  priv.fname = NULL;
 +  for (; field; field = HTSMSG_NEXT(field)) {
 +    file = htsmsg_field_get_map(field);
@@ -14775,10 +15098,17 @@ index 8057472..31b8944 100644
 +      : tvh_open(filename, O_RDONLY | O_NOFOLLOW | O_NONBLOCK, 0);
 +    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode))
 +      goto unavailable;
-+    if (st.st_size == 0 && field == last && dvr_recording_empty_tail_ok(de, file)) {
++    if (ts && (strlen(filename) < 3 || strcmp(filename + strlen(filename) - 3, ".ts")))
++      goto unavailable;
++    if (ts)
++      st.st_size = dvr_recording_ts_size(file, st.st_size);
++    if (ts && st.st_size % 188)
++      goto unavailable;
++    if (st.st_size == 0 && dvr_recording_empty_tail_ok(de, file) &&
++        (field == last || htsmsg_get_u32_or_default(file, "segment_interrupted", 0))) {
 +      close(fd);
 +      fd = -1;
-+      break;
++      continue;
 +    }
 +    if (!priv.fname)
 +      priv.fname = tvh_strdupa(filename);
@@ -14808,7 +15138,7 @@ index 8057472..31b8944 100644
  
    tvh_mutex_lock(&global_lock);
    if (priv.sub)
-@@ -2650,6 +2776,14 @@ page_dvrfile(http_connection_t *hc, const char *remain, void *opaque)
+@@ -2650,6 +2784,14 @@ page_dvrfile(http_connection_t *hc, const char *remain, void *opaque)
    http_stream_postop(priv.tcp_id);
    tvh_mutex_unlock(&global_lock);
    return ret;
