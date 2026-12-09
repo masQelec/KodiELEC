@@ -14,6 +14,8 @@ makeinstall_target() {
   local addons="${INSTALL}/usr/share/kodi/addons"
 
   echo "13d87374013bf50e7a0083648c63d07c8724a4b78fa5a41912cc5ce566510eb9  ${archive}" | sha256sum -c -
+  mkdir -p "${addons}"
+
   # Use the same add-on archives for the standalone and factory builds.
   (cd "$ROOT" && "$SCRIPTS/install_addon" tvheadend43)
   (cd "$ROOT" && "$SCRIPTS/install_addon" pvr.hts)
@@ -22,7 +24,6 @@ makeinstall_target() {
     unzip -q "${archive}" -d "${addons}"
   done
 
-  mkdir -p "${addons}"
   unzip -q "${cloud_archive}" -d "${addons}"
   cp -a "${PKG_DIR}/sources/repository.masQelec" "${addons}/"
   chmod -R a+rX "${addons}/service.cloud.masqelec" "${addons}/repository.masQelec"
