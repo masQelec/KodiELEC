@@ -76,7 +76,7 @@ index 6c57553..4d4dfd7 100644
    bool SendMessage0(const char* method, htsmsg_t* m);
    htsmsg_t* SendAndWait0(std::unique_lock<std::recursive_mutex>& lock,
 diff --git a/src/tvheadend/HTSPDemuxer.cpp b/src/tvheadend/HTSPDemuxer.cpp
-index fb8716c..1a2c8d3 100644
+index fb8716c..b57026f 100644
 --- a/src/tvheadend/HTSPDemuxer.cpp
 +++ b/src/tvheadend/HTSPDemuxer.cpp
 @@ -15,6 +15,7 @@
@@ -214,7 +214,20 @@ index fb8716c..1a2c8d3 100644
    }
  
    if ((speed != m_requestedSpeed || speed == 0) && m_actualSpeed == m_subscription.GetSpeed())
-@@ -905,6 +930,12 @@ void HTSPDemuxer::ParseSubscriptionSpeed(htsmsg_t* m)
+@@ -870,8 +895,11 @@ void HTSPDemuxer::ParseSourceInfo(htsmsg_t* m)
+   }
+ }
+ 
+-void HTSPDemuxer::ParseSubscriptionStop(htsmsg_t*)
++void HTSPDemuxer::ParseSubscriptionStop(htsmsg_t* m)
+ {
++  const char* error = htsmsg_get_str(m, "subscriptionError");
++  if (error && (!std::strcmp(error, "userAccess") || !std::strcmp(error, "badSignal")))
++    m_subscription.ParseSubscriptionStatus(m);
+ }
+ 
+ void HTSPDemuxer::ParseSubscriptionSkip(htsmsg_t* m)
+@@ -905,6 +933,12 @@ void HTSPDemuxer::ParseSubscriptionSpeed(htsmsg_t* m)
  
  void HTSPDemuxer::ParseSubscriptionGrace(htsmsg_t* m)
  {
