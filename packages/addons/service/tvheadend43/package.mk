@@ -2,14 +2,14 @@
 # Copyright (C) 2016-present Team LibreELEC (https://libreelec.tv)
 
 PKG_NAME="tvheadend43"
-PKG_VERSION="a4a1ce5ee5e6f6448f2386e24f370b97143fce8e"
-PKG_SHA256="43a4e1d33a85317efe58e535c43f50b032cbe951b2d2801db654802ebfb5f3fa"
-PKG_VERSION_NUMBER="21.3.21"
-PKG_REV="21"
+PKG_VERSION="ab105f8c559a5766f0c11a2fbdd13c9067395246"
+PKG_SHA256="192ee2c268d2c9d9d961f907b684674592b726083ed07169175acff9261cc339"
+PKG_VERSION_NUMBER="21.3.22"
+PKG_REV="22"
 PKG_ARCH="any"
 PKG_LICENSE="GPL"
 PKG_SITE="http://www.tvheadend.org"
-PKG_URL="https://github.com/tvheadend/tvheadend/archive/${PKG_VERSION}.tar.gz"
+PKG_URL="https://github.com/masQelec/tvheadend/archive/${PKG_VERSION}.tar.gz"
 PKG_DEPENDS_TARGET="toolchain argtable2 avahi comskip curl dvb-apps ffmpegx libdvbcsa libhdhomerun \
                     libiconv openssl pcre2 pngquant:host Python3:host dtv-scan-tables"
 PKG_DEPENDS_CONFIG="ffmpegx"

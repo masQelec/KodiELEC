@@ -5,7 +5,20 @@
 
 . /etc/profile
 
+FACTORY_ADDON_DIR=/usr/share/kodi/addons/service.tvheadend43
+case "$0" in
+  "$FACTORY_ADDON_DIR"/bin/*)
+    settings_dir="$HOME/.kodi/userdata/addon_data/service.tvheadend43"
+    if [ ! -f "$settings_dir/settings.xml" ]; then
+      mkdir -p "$settings_dir"
+      cp "$FACTORY_ADDON_DIR/settings-default.xml" "$settings_dir/settings.xml"
+    fi
+    ;;
+esac
 oe_setup_addon service.tvheadend43
+case "$0" in
+  "$FACTORY_ADDON_DIR"/bin/*) ADDON_DIR="$FACTORY_ADDON_DIR" ;;
+esac
 
 ADDON_SETTINGS="$ADDON_HOME/settings.xml"
 
@@ -30,7 +43,7 @@ XMLTV_SETTINGS_FILE="$XMLTV_SETTINGS_DIR/config"
 TIMESHIFT_DIR="$ADDON_HOME/cache/timeshift"
 XMLTV_FILE="$ADDON_DIR/bin/tv_grab_file"
 
-chmod a+x $ADDON_DIR/bin/*
+[ "$ADDON_DIR" = "$FACTORY_ADDON_DIR" ] || chmod a+x "$ADDON_DIR"/bin/*
 
 # workaround to support old 4.1.x version upgrade for Tvh after 4.1.2369
 if [ -f "$ADDON_HOME/dvr/config/dvr-config" ]; then

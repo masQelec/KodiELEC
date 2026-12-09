@@ -1,20 +1,29 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 PKG_NAME="masqelec-cloud-system"
-PKG_VERSION="2.3.25"
+PKG_VERSION="2.3.27"
 PKG_LICENSE="GPL"
 PKG_SITE="https://github.com/masQelec/service.cloud.masqelec"
-PKG_DEPENDS_TARGET="toolchain Python3 kodi xmlstarlet:host"
+PKG_DEPENDS_TARGET="toolchain Python3 kodi xmlstarlet:host tvheadend43 pvr.hts"
 PKG_TOOLCHAIN="manual"
 PKG_LONGDESC="Cloud masQelec and its Kodi repository"
 
 makeinstall_target() {
   local archive="${PKG_DIR}/sources/service.cloud.masqelec-${PKG_VERSION}.zip"
+  local cloud_archive="$archive"
   local addons="${INSTALL}/usr/share/kodi/addons"
 
-  echo "c84eeb42c98399e76de08dfa1cbbad6d8191f997566c6f25ae332c46670baad5  ${archive}" | sha256sum -c -
+  echo "13d87374013bf50e7a0083648c63d07c8724a4b78fa5a41912cc5ce566510eb9  ${archive}" | sha256sum -c -
+  # Use the same add-on archives for the standalone and factory builds.
+  "$SCRIPTS/install_addon" tvheadend43
+  "$SCRIPTS/install_addon" pvr.hts
+  for archive in "${TARGET_ADDONS}/service.tvheadend43/service.tvheadend43-21.3.22.zip" \
+                 "${TARGET_ADDONS}/pvr.hts/pvr.hts-21.3.1.zip"; do
+    unzip -q "${archive}" -d "${addons}"
+  done
+
   mkdir -p "${addons}"
-  unzip -q "${archive}" -d "${addons}"
+  unzip -q "${cloud_archive}" -d "${addons}"
   cp -a "${PKG_DIR}/sources/repository.masQelec" "${addons}/"
   chmod -R a+rX "${addons}/service.cloud.masqelec" "${addons}/repository.masQelec"
 }
@@ -31,6 +40,7 @@ post_install() {
 post_makeinstall_target() {
   local units="${INSTALL}/usr/lib/systemd/system"
   install -Dm0755 "${PKG_DIR}/boot/cloud-early-boot.py" "${INSTALL}/usr/lib/coreelec/cloud-early-boot.py"
+  install -Dm0644 "${INSTALL}/usr/share/kodi/addons/service.tvheadend43/system.d/service.tvheadend43.service" "${units}/service.tvheadend43.service"
   install -Dm0644 "${PKG_DIR}/boot/masqelec-tvh-recovery.service" "${units}/masqelec-tvh-recovery.service"
 
   mkdir -p "${units}"/{kodi,service.tvheadend43,masqelec-tvh-recovery,masqelec-v2-recovery}.service.d
