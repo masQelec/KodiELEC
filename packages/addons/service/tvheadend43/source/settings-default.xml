@@ -26,6 +26,6 @@
     <setting id="WORKAROUND_SLEEP_TIME">1</setting>
     <setting id="XMLTV_LOCATION_FILE" default="true"></setting>
     <setting id="XMLTV_LOCATION_SCRIPT" default="true"></setting>
-    <setting id="XMLTV_LOCATION_WEB" default="true">http://</setting>
-    <setting id="XMLTV_TYPE" default="true">NONE</setting>
+    <setting id="XMLTV_LOCATION_WEB" default="true">https://raw.githubusercontent.com/masQelec/epg/main/guide.xml</setting>
+    <setting id="XMLTV_TYPE" default="true">WEB</setting>
 </settings>

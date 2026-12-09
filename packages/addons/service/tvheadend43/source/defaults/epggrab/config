@@ -1,10 +1,14 @@
 {
-	"channel_rename": true,
+	"channel_rename": false,
 	"channel_renumber": false,
 	"channel_reicon": false,
 	"epgdb_periodicsave": 2,
 	"ota_initial": true,
 	"modules": {
+		"/usr/share/kodi/addons/service.tvheadend43/bin/tv_grab_file": {
+			"enabled": true,
+			"scrape_extra": true
+		},
 		"opentv-skyit": {
 			"class": "epggrab_mod_ota",
 			"name": "OpenTV: Sky Italia",

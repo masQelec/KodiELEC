@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 PKG_NAME="masqelec-cloud-system"
-PKG_VERSION="2.3.27.1"
+PKG_VERSION="2.3.28"
 PKG_LICENSE="GPL"
 PKG_SITE="https://github.com/masQelec/service.cloud.masqelec"
 PKG_DEPENDS_TARGET="toolchain Python3 kodi xmlstarlet:host tvheadend43 pvr.hts"
@@ -13,14 +13,14 @@ makeinstall_target() {
   local cloud_archive="$archive"
   local addons="${INSTALL}/usr/share/kodi/addons"
 
-  echo "0dd7ba28807501475478e13a08b42873fe34f05de26d5bc155d1245f6df6ba4f  ${archive}" | sha256sum -c -
+  echo "abd89ac823db574e67f68489f127898182fb12bdd546982142b76ea7e4fa2246  ${archive}" | sha256sum -c -
   mkdir -p "${addons}"
 
   # Use the same add-on archives for the standalone and factory builds.
   (cd "$ROOT" && "$SCRIPTS/install_addon" tvheadend43)
   (cd "$ROOT" && "$SCRIPTS/install_addon" pvr.hts)
-  for archive in "${TARGET_ADDONS}/service.tvheadend43/service.tvheadend43-21.3.22.zip" \
-                 "${TARGET_ADDONS}/pvr.hts/pvr.hts-21.3.1.zip"; do
+  for archive in "${TARGET_ADDONS}/service.tvheadend43/service.tvheadend43-21.3.23.zip" \
+                 "${TARGET_ADDONS}/pvr.hts/pvr.hts-21.3.2.zip"; do
     unzip -q "${archive}" -d "${addons}"
   done
 

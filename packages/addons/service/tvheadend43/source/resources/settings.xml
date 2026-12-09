@@ -4,9 +4,9 @@
   <category label="30000">
     <setting label="30004" type="lsep"/>
     <setting type="sep" />
-    <setting id="XMLTV_TYPE" type="labelenum" label="30005" values="NONE|FILE|SCRIPT|WEB" sort="yes" default="NONE"/>
+    <setting id="XMLTV_TYPE" type="labelenum" label="30005" values="NONE|FILE|SCRIPT|WEB" sort="yes" default="WEB"/>
     <setting id="XMLTV_LOCATION_FILE" type="file" label="30006" default="" enable="eq(-1,1)"/>
-    <setting id="XMLTV_LOCATION_WEB" type="text" label="30007" default="http://" enable="eq(-2,3)"/>
+    <setting id="XMLTV_LOCATION_WEB" type="text" label="30007" default="https://raw.githubusercontent.com/masQelec/epg/main/guide.xml" enable="eq(-2,3)"/>
     <setting id="XMLTV_LOCATION_SCRIPT" type="file" label="30008" default="" enable="eq(-3,2)"/>
   </category>
   <category label="30001">
