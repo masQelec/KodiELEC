@@ -1,0 +1,116 @@
+diff --git a/src/Tvheadend.cpp b/src/Tvheadend.cpp
+index 79d5c13..b621aff 100644
+--- a/src/Tvheadend.cpp
++++ b/src/Tvheadend.cpp
+@@ -17,6 +17,7 @@
+ #include "tvheadend/utilities/Utilities.h"
+
+ #include "kodi/General.h"
++#include "kodi/tools/StringUtils.h"
+
+ #include <algorithm>
+ #include <cstdlib>
+@@ -28,6 +29,24 @@ using namespace tvheadend;
+ using namespace tvheadend::entity;
+ using namespace tvheadend::utilities;
+
++namespace
++{
++std::vector<std::string> ParseCategories(htsmsg_t* list)
++{
++  std::vector<std::string> categories;
++  if (!list)
++    return categories;
++
++  htsmsg_field_t* field = nullptr;
++  HTSMSG_FOREACH(field, list)
++  {
++    if (field->hmf_type == HMF_STR && field->hmf_str && *field->hmf_str)
++      categories.emplace_back(field->hmf_str);
++  }
++  return categories;
++}
++} // namespace
++
+ CTvheadend::CTvheadend(const kodi::addon::IInstanceInfo& instance)
+   : kodi::addon::CInstancePVRClient(instance),
+     m_settings(new InstanceSettings(*this)),
+@@ -517,6 +536,11 @@ PVR_ERROR CTvheadend::GetRecordings(bool deleted, kodi::addon::PVRRecordingsResu
+       /* Genre */
+       rec.SetGenreType(recording.GetGenreType());
+       rec.SetGenreSubType(recording.GetGenreSubType());
++      if (rec.GetGenreType() == 0 && !recording.GetCategories().empty())
++      {
++        rec.SetGenreType(EPG_GENRE_USE_STRING);
++        rec.SetGenreDescription(recording.GetCategories());
++      }
+
+       /* Time/Duration (prefer real start/stop time over scheduled start/stop time if possible.) */
+       int64_t start;
+@@ -2510,7 +2534,11 @@ void CTvheadend::ParseRecordingAddOrUpdate(htsmsg_t* msg, bool bAdd)
+
+   uint32_t contentType = 0;
+   if (!htsmsg_get_u32(msg, "contentType", &contentType))
++  {
+     rec.SetContentType(contentType);
++    const auto categories = ParseCategories(htsmsg_get_list(msg, "category"));
++    rec.SetCategories(kodi::tools::StringUtils::Join(categories, EPG_STRING_TOKEN_SEPARATOR));
++  }
+
+   str = htsmsg_get_str(msg, "timerecId");
+   if (str)
+@@ -2779,21 +2807,8 @@ bool CTvheadend::ParseEvent(htsmsg_t* msg, bool bAdd, Event& evt)
+     evt.SetCast(cast);
+   }
+
+-  l = htsmsg_get_list(msg, "category");
+-  if (l)
+-  {
+-    std::vector<std::string> categories;
+-
+-    htsmsg_field_t* f = nullptr;
+-    HTSMSG_FOREACH(f, l)
+-    {
+-      const char* str = f->hmf_str;
+-      if (str != nullptr)
+-        categories.emplace_back(str);
+-    }
+-
+-    evt.SetCategories(categories);
+-  }
++  if (auto* category = htsmsg_get_list(msg, "category"))
++    evt.SetCategories(ParseCategories(category));
+
+   return true;
+ }
+diff --git a/src/tvheadend/entity/Recording.h b/src/tvheadend/entity/Recording.h
+index 50fb9a7..552128b 100644
+--- a/src/tvheadend/entity/Recording.h
++++ b/src/tvheadend/entity/Recording.h
+@@ -80,7 +80,8 @@ public:
+            m_error == other.m_error && m_lifetime == other.m_lifetime &&
+            m_priority == other.m_priority && m_playCount == other.m_playCount &&
+            m_playPosition == other.m_playPosition && m_contentType == other.m_contentType &&
+-           m_season == other.m_season && m_episode == other.m_episode && m_part == other.m_part;
++           m_categories == other.m_categories && m_season == other.m_season &&
++           m_episode == other.m_episode && m_part == other.m_part;
+   }
+
+   bool operator!=(const Recording& other) const { return !(*this == other); }
+@@ -200,6 +201,8 @@ public:
+   // bottom four bits and no sub-category
+   uint32_t GetGenreType() const { return m_contentType * 0x10; }
+   uint32_t GetGenreSubType() const { return 0; }
++  void SetCategories(const std::string& categories) { m_categories = categories; }
++  const std::string& GetCategories() const { return m_categories; }
+
+   int32_t GetSeason() const { return m_season; }
+   void SetSeason(int32_t season) { m_season = season; }
+@@ -238,6 +241,7 @@ private:
+   uint32_t m_playCount;
+   uint32_t m_playPosition;
+   uint32_t m_contentType;
++  std::string m_categories;
+   int32_t m_season;
+   int32_t m_episode;
+   uint32_t m_part;
