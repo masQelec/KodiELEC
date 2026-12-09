@@ -1,0 +1,26 @@
+diff --git a/pvr.hts/resources/instance-settings.xml b/pvr.hts/resources/instance-settings.xml
+index 68159c5..7e7c7b9 100644
+--- a/pvr.hts/resources/instance-settings.xml
++++ b/pvr.hts/resources/instance-settings.xml
+@@ -151,7 +151,7 @@
+         </setting>
+         <setting id="stream_stalled_threshold" type="integer" label="30013" help="-1">
+           <level>0</level>
+-          <default>10</default>
++          <default>40</default>
+           <constraints>
+             <minimum>1</minimum>
+             <step>1</step>
+diff --git a/src/tvheadend/InstanceSettings.cpp b/src/tvheadend/InstanceSettings.cpp
+index aadaea9..8b2d3ad 100644
+--- a/src/tvheadend/InstanceSettings.cpp
++++ b/src/tvheadend/InstanceSettings.cpp
+@@ -43,7 +43,7 @@ const int DEFAULT_DVR_DUPDETECT = DVR_AUTOREC_RECORD_ALL;
+ const bool DEFAULT_DVR_PLAYSTATUS = true;
+ const int DEFAULT_STREAM_CHUNKSIZE = 64; // KB
+ const bool DEFAULT_DVR_IGNORE_DUPLICATE_SCHEDULES = true;
+-const bool DEFAULT_STREAM_STALLED_THRESHOLD = 10; // seconds
++const int DEFAULT_STREAM_STALLED_THRESHOLD = 40; // seconds
+ 
+ } // namespace
+ 
