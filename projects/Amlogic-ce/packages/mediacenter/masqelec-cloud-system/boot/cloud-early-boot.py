@@ -18,9 +18,10 @@ def select_addon(system, user):
             raise ValueError("Unsafe Cloud addon path")
         addon = ET.fromstring(metadata.read_text(encoding="utf-8-sig"))
         version = addon.get("version", "")
-        if addon.get("id") != "service.cloud.masqelec" or not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6}){2}", version):
+        if addon.get("id") != "service.cloud.masqelec" or not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6}){2,3}", version):
             raise ValueError("Invalid Cloud addon metadata")
-        candidates.append((tuple(map(int, version.split("."))), path == user, path))
+        parts = tuple(map(int, version.split(".")))
+        candidates.append((parts + (0,) * (4 - len(parts)), path == user, path))
     return max(candidates)[2]
 
 

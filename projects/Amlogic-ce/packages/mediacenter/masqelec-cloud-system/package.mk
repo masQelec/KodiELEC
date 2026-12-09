@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 PKG_NAME="masqelec-cloud-system"
-PKG_VERSION="2.3.27"
+PKG_VERSION="2.3.27.1"
 PKG_LICENSE="GPL"
 PKG_SITE="https://github.com/masQelec/service.cloud.masqelec"
 PKG_DEPENDS_TARGET="toolchain Python3 kodi xmlstarlet:host tvheadend43 pvr.hts"
@@ -13,7 +13,7 @@ makeinstall_target() {
   local cloud_archive="$archive"
   local addons="${INSTALL}/usr/share/kodi/addons"
 
-  echo "13d87374013bf50e7a0083648c63d07c8724a4b78fa5a41912cc5ce566510eb9  ${archive}" | sha256sum -c -
+  echo "0dd7ba28807501475478e13a08b42873fe34f05de26d5bc155d1245f6df6ba4f  ${archive}" | sha256sum -c -
   mkdir -p "${addons}"
 
   # Use the same add-on archives for the standalone and factory builds.
@@ -41,6 +41,7 @@ post_install() {
 post_makeinstall_target() {
   local units="${INSTALL}/usr/lib/systemd/system"
   install -Dm0755 "${PKG_DIR}/boot/cloud-early-boot.py" "${INSTALL}/usr/lib/coreelec/cloud-early-boot.py"
+  install -Dm0755 "${PKG_DIR}/boot/tvheadend-select.py" "${INSTALL}/usr/lib/coreelec/tvheadend-select.py"
   install -Dm0644 "${INSTALL}/usr/share/kodi/addons/service.tvheadend43/system.d/service.tvheadend43.service" "${units}/service.tvheadend43.service"
   install -Dm0644 "${PKG_DIR}/boot/masqelec-tvh-recovery.service" "${units}/masqelec-tvh-recovery.service"
 
@@ -48,7 +49,9 @@ post_makeinstall_target() {
   printf '%s\n' '[Unit]' 'Wants=masqelec-tvh-recovery.service' 'After=masqelec-tvh-recovery.service' > "${units}/kodi.service.d/55-masqelec-cloud.conf"
   printf '%s\n' '[Unit]' 'Requires=masqelec-tvh-recovery.service' 'After=masqelec-tvh-recovery.service' '[Service]' 'TimeoutStopSec=60s' > "${units}/service.tvheadend43.service.d/55-masqelec-cloud.conf"
 
-  # Redirect both the factory unit and any recognized legacy unit to the active addon copy.
+  # Override ExecStart in both the vendor unit and Kodi's persistent unit.
+  printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=/usr/bin/python3 /usr/lib/coreelec/tvheadend-select.py' > "${units}/service.tvheadend43.service.d/70-masqelec-tvh-launch.conf"
+  # Select the Cloud copy for the recovery helpers.
   printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=/usr/bin/python3 /usr/lib/coreelec/cloud-early-boot.py tvheadend' > "${units}/masqelec-tvh-recovery.service.d/55-masqelec-cloud.conf"
   printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=/usr/bin/python3 /usr/lib/coreelec/cloud-early-boot.py rclone' > "${units}/masqelec-v2-recovery.service.d/55-masqelec-cloud.conf"
 }
