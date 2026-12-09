@@ -1,0 +1,265 @@
+diff --git a/src/Tvheadend.cpp b/src/Tvheadend.cpp
+index f42869e..79d5c13 100644
+--- a/src/Tvheadend.cpp
++++ b/src/Tvheadend.cpp
+@@ -2987,6 +2987,9 @@ bool CTvheadend::OpenLiveStream(const kodi::addon::PVRChannel& chn)
+ 
+ DEMUX_PACKET* CTvheadend::DemuxRead()
+ {
++  if (!m_playingLiveStream)
++    return kodi::addon::CInstancePVRClient::AllocateDemuxPacket(0);
++
+   DEMUX_PACKET* pkt = nullptr;
+ 
+   if (m_streamchange)
+@@ -3013,11 +3016,11 @@ DEMUX_PACKET* CTvheadend::DemuxRead()
+ 
+ void CTvheadend::CloseLiveStream()
+ {
++  m_playingLiveStream = false;
++
+   // If predictive tuning is active, demuxers will be closed automatically once they are expired.
+   if (m_dmx.size() == 1)
+     m_dmx_active->Close();
+-
+-  m_playingLiveStream = false;
+ }
+ 
+ void CTvheadend::DemuxFlush()
+diff --git a/src/Tvheadend.h b/src/Tvheadend.h
+index 1a57b84..3d684cd 100644
+--- a/src/Tvheadend.h
++++ b/src/Tvheadend.h
+@@ -31,6 +31,7 @@ extern "C"
+ #include "kodi/addon-instance/PVR.h"
+ #include "kodi/tools/Thread.h"
+ 
++#include <atomic>
+ #include <memory>
+ #include <mutex>
+ #include <string>
+@@ -290,6 +291,6 @@ public:
+ 
+   int m_epgMaxDays;
+ 
+-  bool m_playingLiveStream;
++  std::atomic_bool m_playingLiveStream;
+   tvheadend::entity::Recording* m_playingRecording;
+ };
+diff --git a/src/tvheadend/HTSPConnection.cpp b/src/tvheadend/HTSPConnection.cpp
+index ac7b939..dbfddff 100644
+--- a/src/tvheadend/HTSPConnection.cpp
++++ b/src/tvheadend/HTSPConnection.cpp
+@@ -183,6 +183,12 @@ std::string HTSPConnection::GetWebURL(const char* fmt, ...) const
+   return url;
+ }
+ 
++bool HTSPConnection::IsReady()
++{
++  std::lock_guard<std::recursive_mutex> lock(m_mutex);
++  return m_ready;
++}
++
+ bool HTSPConnection::WaitForConnection(std::unique_lock<std::recursive_mutex>& lock)
+ {
+   if (!m_ready)
+diff --git a/src/tvheadend/HTSPConnection.h b/src/tvheadend/HTSPConnection.h
+index 6c57553..4d4dfd7 100644
+--- a/src/tvheadend/HTSPConnection.h
++++ b/src/tvheadend/HTSPConnection.h
+@@ -51,6 +51,7 @@ public:
+   void Start();
+   void Stop();
+   void Disconnect();
++  bool IsReady();
+ 
+   bool SendMessage0(const char* method, htsmsg_t* m);
+   htsmsg_t* SendAndWait0(std::unique_lock<std::recursive_mutex>& lock,
+diff --git a/src/tvheadend/HTSPDemuxer.cpp b/src/tvheadend/HTSPDemuxer.cpp
+index fb8716c..1a2c8d3 100644
+--- a/src/tvheadend/HTSPDemuxer.cpp
++++ b/src/tvheadend/HTSPDemuxer.cpp
+@@ -15,6 +15,7 @@
+ 
+ #include "kodi/addon-instance/PVR.h"
+ 
++#include <algorithm>
+ #include <chrono>
+ #include <condition_variable>
+ #include <cstring>
+@@ -34,6 +35,12 @@ static const int TVH_STREAM_INDEX_OFFSET = 1000;
+ using namespace tvheadend;
+ using namespace tvheadend::utilities;
+ 
++static time_t StreamClock()
++{
++  using namespace std::chrono;
++  return duration_cast<seconds>(steady_clock::now().time_since_epoch()).count();
++}
++
+ HTSPDemuxer::HTSPDemuxer(const std::shared_ptr<InstanceSettings>& settings,
+                          IHTSPDemuxPacketHandler& demuxPktHdl,
+                          HTSPConnection& conn)
+@@ -56,15 +63,18 @@ HTSPDemuxer::~HTSPDemuxer()
+ 
+ void HTSPDemuxer::RebuildState()
+ {
++  std::unique_lock<std::recursive_mutex> lock(m_conn.Mutex());
++
+   /* Re-subscribe */
+   if (m_subscription.IsActive())
+   {
+     Logger::Log(LogLevel::LEVEL_DEBUG, "demux re-starting stream");
+ 
+-    std::unique_lock<std::recursive_mutex> lock(m_conn.Mutex());
+-
+-    m_subscription.SendUnsubscribe(lock);
++    m_graceUntil = 0;
++    m_lastPkt = StreamClock();
+     m_subscription.SendSubscribe(lock, 0, 0, true);
++    if (!m_subscription.IsActive())
++      return;
+     m_subscription.SendSpeed(lock, 0, true);
+ 
+     ResetStatus(false);
+@@ -77,6 +87,9 @@ void HTSPDemuxer::RebuildState()
+ 
+ void HTSPDemuxer::Close0(std::unique_lock<std::recursive_mutex>& lock)
+ {
++  m_lastPkt = 0;
++  m_graceUntil = 0;
++  m_nextReconnect = 0;
+   /* Send unsubscribe */
+   if (m_subscription.IsActive())
+     m_subscription.SendUnsubscribe(lock);
+@@ -107,9 +120,8 @@ bool HTSPDemuxer::Open(uint32_t channelId, enum eSubscriptionWeight weight)
+ 
+   /* Open new subscription */
+   time_t lastUse = m_lastUse.load();
+-  time_t lastPkt = m_lastPkt.load();
+   m_lastUse.store(std::time(nullptr));
+-  m_lastPkt = 0;
++  m_lastPkt = StreamClock();
+   m_subscription.SendSubscribe(lock, channelId, weight);
+ 
+   /* Reset status */
+@@ -120,7 +132,7 @@ bool HTSPDemuxer::Open(uint32_t channelId, enum eSubscriptionWeight weight)
+   {
+     m_subscription.SendUnsubscribe(lock);
+     m_lastUse.store(lastUse);
+-    m_lastPkt.store(lastPkt);
++    m_lastPkt = 0;
+     return false;
+   }
+ 
+@@ -139,24 +151,36 @@ DEMUX_PACKET* HTSPDemuxer::Read()
+ {
+   m_lastUse.store(std::time(nullptr));
+ 
++  time_t last = m_lastPkt.load();
+   DEMUX_PACKET* pkt = nullptr;
+   if (m_pktBuffer.Pop(pkt, 100))
+   {
+     Logger::Log(LogLevel::LEVEL_TRACE, "demux read idx :%d pts %lf len %lld", pkt->iStreamId,
+                 pkt->pts, static_cast<long long>(pkt->iSize));
+-    m_lastPkt.store(m_lastUse.load());
++    if (pkt->iSize > 0 && last > 0)
++      m_lastPkt.compare_exchange_strong(last, StreamClock());
+     return pkt;
+   }
+   Logger::Log(LogLevel::LEVEL_TRACE, "demux read nothing");
+ 
+-  if (m_lastPkt > 0 && m_lastUse - m_lastPkt > m_settings->GetStreamStalledThreshold() &&
+-      !IsPaused())
++  const time_t now = StreamClock();
++  const time_t threshold = m_settings->GetStreamStalledThreshold();
++  if (last > 0 && now - last >= threshold)
+   {
+-    Logger::Log(LogLevel::LEVEL_WARNING,
+-                "demux read no data for at least %d secs; restarting connection",
+-                m_settings->GetStreamStalledThreshold());
+-    m_lastPkt = 0;
+-    m_conn.Disconnect();
++    std::lock_guard<std::recursive_mutex> lock(m_conn.Mutex());
++    const time_t current = m_lastPkt.load();
++    const auto state = m_subscription.GetState();
++    if (current > 0 && now - current >= threshold && now >= m_graceUntil &&
++        now >= m_nextReconnect && m_conn.IsReady() &&
++        (state == SUBSCRIPTION_STARTING || state == SUBSCRIPTION_RUNNING) && !IsPaused())
++    {
++      Logger::Log(LogLevel::LEVEL_WARNING,
++                  "demux read no data for at least %d secs; restarting connection",
++                  m_settings->GetStreamStalledThreshold());
++      m_lastPkt = now;
++      m_nextReconnect = now + 10;
++      m_conn.Disconnect();
++    }
+   }
+   return m_demuxPktHdl.AllocateDemuxPacket(0);
+ }
+@@ -187,6 +211,7 @@ void HTSPDemuxer::Abort()
+   Logger::Log(LogLevel::LEVEL_TRACE, "demux abort");
+ 
+   std::lock_guard<std::recursive_mutex> lock(m_conn.Mutex());
++  m_lastPkt = 0;
+   Abort0();
+   ResetStatus();
+ }
+@@ -267,7 +292,7 @@ void HTSPDemuxer::Speed(int speed)
+   if (speed != 0)
+   {
+     speed = SPEED_NORMAL;
+-    m_lastPkt = 0;
++    m_lastPkt = StreamClock();
+   }
+ 
+   if ((speed != m_requestedSpeed || speed == 0) && m_actualSpeed == m_subscription.GetSpeed())
+@@ -905,6 +930,12 @@ void HTSPDemuxer::ParseSubscriptionSpeed(htsmsg_t* m)
+ 
+ void HTSPDemuxer::ParseSubscriptionGrace(htsmsg_t* m)
+ {
++  uint32_t grace;
++  if (htsmsg_get_u32(m, "graceTimeout", &grace))
++    return;
++
++  std::lock_guard<std::recursive_mutex> lock(m_conn.Mutex());
++  m_graceUntil = StreamClock() + std::min(grace, 60u);
+ }
+ 
+ void HTSPDemuxer::ParseQueueStatus(htsmsg_t* m)
+diff --git a/src/tvheadend/HTSPDemuxer.h b/src/tvheadend/HTSPDemuxer.h
+index 5993852..2b40c35 100644
+--- a/src/tvheadend/HTSPDemuxer.h
++++ b/src/tvheadend/HTSPDemuxer.h
+@@ -128,6 +128,9 @@ private:
+   tvheadend::Subscription m_subscription;
+   std::atomic<time_t> m_lastUse;
+   std::atomic<time_t> m_lastPkt;
++  // Guarded by the connection mutex.
++  time_t m_graceUntil = 0;
++  time_t m_nextReconnect = 0;
+   std::atomic<time_t> m_startTime;
+   uint32_t m_rdsIdx;
+   std::unique_ptr<utilities::RDSExtractor> m_rdsExtractor;
+diff --git a/src/tvheadend/Subscription.cpp b/src/tvheadend/Subscription.cpp
+index daabfc8..4858ce8 100644
+--- a/src/tvheadend/Subscription.cpp
++++ b/src/tvheadend/Subscription.cpp
+@@ -135,6 +135,7 @@ void Subscription::SendSubscribe(std::unique_lock<std::recursive_mutex>& lock,
+   Logger::Log(LogLevel::LEVEL_DEBUG, "demux subscribe to %d", GetChannelId());
+ 
+   /* Send and Wait for response */
++  const uint32_t id = GetId();
+   if (restart)
+     m = m_conn.SendAndWait0(lock, "subscribe", m);
+   else
+@@ -144,6 +145,9 @@ void Subscription::SendSubscribe(std::unique_lock<std::recursive_mutex>& lock,
+ 
+   htsmsg_destroy(m);
+ 
++  if (GetId() != id || (restart && !IsActive()))
++    return;
++
+   SetState(SUBSCRIPTION_STARTING);
+   Logger::Log(LogLevel::LEVEL_DEBUG,
+               "demux successfully subscribed to channel id %d, subscription id %d", GetChannelId(),
