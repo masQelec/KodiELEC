@@ -15,8 +15,8 @@ makeinstall_target() {
 
   echo "13d87374013bf50e7a0083648c63d07c8724a4b78fa5a41912cc5ce566510eb9  ${archive}" | sha256sum -c -
   # Use the same add-on archives for the standalone and factory builds.
-  "$SCRIPTS/install_addon" tvheadend43
-  "$SCRIPTS/install_addon" pvr.hts
+  (cd "$ROOT" && "$SCRIPTS/install_addon" tvheadend43)
+  (cd "$ROOT" && "$SCRIPTS/install_addon" pvr.hts)
   for archive in "${TARGET_ADDONS}/service.tvheadend43/service.tvheadend43-21.3.22.zip" \
                  "${TARGET_ADDONS}/pvr.hts/pvr.hts-21.3.1.zip"; do
     unzip -q "${archive}" -d "${addons}"
