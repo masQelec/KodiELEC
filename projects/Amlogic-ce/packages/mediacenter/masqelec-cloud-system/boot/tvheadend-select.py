@@ -2,6 +2,7 @@
 """Select one Tvheadend installation after the systemd recovery unit."""
 import hashlib
 import json
+import mmap
 import os
 import re
 import stat
@@ -67,7 +68,7 @@ def elf_abi(path):
 def check_dependencies(root, loader):
     # Use the firmware loader explicitly. --list resolves dependencies without
     # starting the addon's entry point. Ignore the caller's loader environment.
-    for name in ELF_FILES:
+    for name in ("bin/tvheadend", "bin/capmt_ca.so"):
         subprocess.run(
             [loader, "--library-path", str(root / "lib.private"), "--list", str(root / name)],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -82,12 +83,17 @@ def inspect(root, factory, check=check_dependencies):
     version = addon.get("version", "")
     number = addon_version(version)
     for name in REQUIRED:
-        regular(root / name)
+        regular(root / name, executable=name == "bin/tv_grab_file")
     for name in ELF_FILES:
         regular(root / name, executable=name != "bin/capmt_ca.so")
         if elf_abi(root / name) != elf_abi(factory / name):
             raise ValueError("incompatible addon ABI")
     if root != factory:
+        marker = f"{version} ~ LibreELEC Tvh-addon v{version}\0".encode("ascii")
+        with (root / "bin/tvheadend").open("rb") as binary:
+            with mmap.mmap(binary.fileno(), 0, access=mmap.ACCESS_READ) as image:
+                if image.find(marker) == -1:
+                    raise ValueError("addon and executable version mismatch")
         factory_imports = {element.get("addon"): element.get("version")
                            for element in metadata(factory / "addon.xml").findall("requires/import")}
         for element in addon.findall("requires/import"):
@@ -96,7 +102,10 @@ def inspect(root, factory, check=check_dependencies):
             available = factory_imports.get(element.get("addon"))
             if not available or addon_version(element.get("version", "")) > addon_version(available):
                 raise ValueError("incompatible addon dependency")
-        for library in (root / "lib.private").glob("*.so*"):
+        private = root / "lib.private"
+        if os.path.lexists(private) and (not private.is_dir() or private.resolve() != private):
+            raise ValueError("invalid private library directory")
+        for library in private.glob("*.so*"):
             if elf_abi(library)[0] != elf_abi(root / "bin/tvheadend")[0]:
                 raise ValueError("incompatible private library")
         check(root, LOADER[elf_abi(root / "bin/tvheadend")[0]])
