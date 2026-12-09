@@ -1,0 +1,13 @@
+--- a/xbmc/pvr/recordings/PVRRecording.cpp
++++ b/xbmc/pvr/recordings/PVRRecording.cpp
+@@ -631,9 +631,7 @@
+       !strGenre.empty())
+   {
+     /* Type and sub type are not given. Use the provided genre description if available. */
+-    m_genre = StringUtils::Split(
+-        strGenre,
+-        CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoItemSeparator);
++    m_genre = StringUtils::Split(strGenre, EPG_STRING_TOKEN_SEPARATOR);
+   }
+   else
+   {
