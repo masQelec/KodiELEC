@@ -1,4 +1,5 @@
 {
+	"version": 25,
 	"wizard": "hello",
 	"uilevel": 1,
 	"uilevel_nochange": true,
