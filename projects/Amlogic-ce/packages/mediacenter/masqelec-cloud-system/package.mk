@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 PKG_NAME="masqelec-cloud-system"
-PKG_VERSION="2.3.28"
+PKG_VERSION="2.3.29"
 PKG_LICENSE="GPL"
 PKG_SITE="https://github.com/masQelec/service.cloud.masqelec"
 PKG_DEPENDS_TARGET="toolchain Python3 kodi xmlstarlet:host tvheadend43 pvr.hts"
@@ -13,7 +13,7 @@ makeinstall_target() {
   local cloud_archive="$archive"
   local addons="${INSTALL}/usr/share/kodi/addons"
 
-  echo "abd89ac823db574e67f68489f127898182fb12bdd546982142b76ea7e4fa2246  ${archive}" | sha256sum -c -
+  echo "8eb878c364a52588f1ba07cea2f6f24b95713ad2a8f0610416608d0a6a41c25a  ${archive}" | sha256sum -c -
   mkdir -p "${addons}"
 
   # Use the same add-on archives for the standalone and factory builds.
